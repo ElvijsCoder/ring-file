@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.time.LocalDate
@@ -23,6 +24,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 fun short(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("d MMM", Locale.UK))
+private fun hours(minutes: Int) = "${minutes / 60}h ${minutes % 60}m"
 fun clean(x: Double): String = if (x % 1.0 == 0.0) x.toInt().toString() else "%.1f".format(Locale.UK, x)
 
 @Composable
@@ -55,10 +57,32 @@ fun BodyScreen(store: Store, today: LocalDate, open: (String) -> Unit, startShor
             }
             TextLink(if (protein) "Yes ✓" else "Not yet", if (protein) Green else Soft) { store.setProtein(today, !protein) }
         }
+
+        Section("STEPS AND SLEEP")
+        val steps = store.steps(today)
+        val goal = store.goal
+        Label("$steps of $goal steps", 27, if (steps >= goal) Green else Ink, bold = true)
+        val kg = store.entries("weight").maxByOrNull { it.date() }?.getDouble("v")
+        val about = listOfNotNull(
+            kg?.let { "${kcal(steps, it)} kcal" },
+            store.height.takeIf { it > 0 }?.let { "${"%.1f".format(km(steps, it))} km" },
+        )
+        Label(
+            if (about.isEmpty()) "Add your weight and height in Measurements for estimates." else "About ${about.joinToString(" · ")}",
+            17, Soft,
+        )
+        if (store.goalSet == null) Label("A starter goal. It moves to your own average after three days of steps.", 16, Soft)
+        val sleeps = store.entries("sleep").filter { it.date() > today.minusDays(7) }
+        val night = sleeps.firstOrNull { it.date() == today }
+        if (night != null) {
+            val naps = night.getInt("naps")
+            Label("Last night: ${hours(night.getInt("night"))}" + if (naps > 0) " · naps ${hours(naps)}" else "", 20)
+        }
+        val nights = sleeps.map { it.getInt("night") }.filter { it > 0 }
+        if (nights.size > 1) Label("7-day average: ${hours(nights.average().toInt())}", 17, Soft)
+        if (!healthAllowed(LocalContext.current)) TextLink("Connect Health Connect in File ›", Green) { open("file") }
         val walks = store.entries("walk")
-        val walked = walks.filter { it.date() > today.minusDays(7) }.sumOf { it.getInt("min") }
-        Label("Walking", 23, bold = true)
-        Label("$walked of 150 minutes in the last 7 days", 17, Soft)
+        Label("Walked without your phone or watch?", 17, Soft)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             listOf(10, 30).forEach { minutes ->
                 TextLink("+$minutes min", Rust) { store.setEntries("walk", walks + entry(today).put("min", minutes)) }
@@ -71,7 +95,8 @@ fun BodyScreen(store: Store, today: LocalDate, open: (String) -> Unit, startShor
         val average = weekAverage(weights, today)
         Entry("Measurements", if (average != null) "7-day weight ${"%.1f".format(average)} kg" else "Weight, tape and photos") { open("measure") }
         val blood = store.entries("blood").maxOfOrNull { it.date() }
-        Entry("Blood results", if (blood != null) "Last ${short(blood)} · next around ${short(blood.plusMonths(6))}" else "Every 6 months") { open("blood") }
+        Entry("Blood results", if (blood != null) "Last ${short(blood)} · " +
+            if (blood.plusMonths(6) <= today) "due now" else "next around ${short(blood.plusMonths(6))}" else "Every 6 months") { open("blood") }
         Entry("Exercise library", "${Library.size} moves with drawings") { open("library") }
         Entry("Past sessions", "${store.sessions.size} so far") { open("history") }
     }

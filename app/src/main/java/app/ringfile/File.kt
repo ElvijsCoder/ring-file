@@ -41,7 +41,7 @@ private fun Tab(here: String, title: String, open: (String) -> Unit, content: @C
 @Composable
 fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     val first = store.first
-    val areas = listOf(Triple("Body", store.bodyIds(), Clay), Triple("Spirit", setOf("med"), Sage), Triple("Mind", setOf("learn"), Ochre))
+    val areas = listOf(Triple("Body", store.area("Body"), Clay), Triple("Spirit", store.area("Spirit"), Sage), Triple("Mind", store.area("Mind"), Ochre))
     Tab("rings", "Rings", open) {
         Label("One ring for each week since ${short(first)}.", 18, Soft)
         val weeks = (ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7).toInt()
@@ -79,7 +79,7 @@ private fun report(store: Store, today: LocalDate, weeks: Int?, parts: Set<Strin
         out.append("\nHABITS\n")
         var d = from
         while (d <= today) {
-            out.append("$d: ${store.done(d).sorted().joinToString { it.removePrefix("focus:") }.ifEmpty { "nothing" }}\n")
+            out.append("$d: ${store.done(d).sorted().joinToString { store.name(it) }.ifEmpty { "nothing" }}\n")
             d = d.plusDays(1)
         }
     }
@@ -109,6 +109,15 @@ private fun report(store: Store, today: LocalDate, weeks: Int?, parts: Set<Strin
         out.append("\nWEIGHT AND TAPE\n")
         (store.entries("weight") + store.entries("tape")).filter { it.date() >= from }.sortedBy { it.date() }
             .forEach { out.append(plain(it.toString())).append('\n') }
+        out.append("\nSTEPS AND SLEEP\n")
+        val nights = store.entries("sleep").associate { it.date() to it.getInt("night") }
+        var d = from
+        while (d <= today) {
+            val steps = store.steps(d)
+            val night = nights[d] ?: 0
+            if (steps > 0 || night > 0) out.append("$d: $steps steps, slept ${night / 60}h ${night % 60}m\n")
+            d = d.plusDays(1)
+        }
     }
     if ("Blood" in parts) {
         out.append("\nBLOOD\n")
@@ -125,6 +134,8 @@ fun FileScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     Tab("file", "File", open) {
         Section("SETTINGS")
         Entry("Reminders", "Morning, workout and evening") { open("reminders") }
+        Entry("Your habits", "Add up to two, or pause one") { open("habits") }
+        HealthSection(store, today)
 
         Section("SHARE A REPORT")
         Label("Nothing is sent unless you press Share.", 18, Soft)

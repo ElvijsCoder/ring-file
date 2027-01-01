@@ -70,7 +70,7 @@ fun scheduleReminders(c: Context) {
     }
 }
 
-private fun openApp(c: Context, code: Int, screen: String) = PendingIntent.getActivity(
+fun openApp(c: Context, code: Int, screen: String) = PendingIntent.getActivity(
     c, code, Intent(c, MainActivity::class.java).putExtra("open", screen),
     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
 )
@@ -79,9 +79,8 @@ private fun show(c: Context, i: Int) {
     val day = dayOf(LocalDateTime.now())
     val store = Store(c)
     val open = store.habits(day).filter { it !in store.done(day) }
-    val names = mapOf("learn" to "Learn", "med" to "Meditate", "water" to "Water", "ex" to "Exercise")
     val debriefed = store.entries("debriefs").any { it.date() == day }
-    val left = open.joinToString { names[it] ?: it.removePrefix("focus:") }
+    val left = open.joinToString { store.name(it) }
     val (title, text, screen) = when {
         i == 0 && "med" in open -> Triple("Morning", "An intention, then two minutes of sitting.", "spirit")
         i == 1 && "ex" in open -> Triple("Workout time", "About 40 minutes, or 10 on a bad day.", "session")
@@ -110,6 +109,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val which = intent.getIntExtra("which", -1)
         if (which >= 0) show(context, which)
         scheduleReminders(context)
+        drawWidgets(context)
     }
 }
 

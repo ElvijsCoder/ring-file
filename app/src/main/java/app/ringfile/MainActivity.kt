@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         active = false
+        drawWidgets(this)
         super.onStop()
     }
 
@@ -80,12 +81,16 @@ class MainActivity : ComponentActivity() {
             }
             val toToday: () -> Unit = { open("today") }
             val toBody: () -> Unit = { open("body") }
+            // steps, water and sleep come in each time the app is opened
+            LaunchedEffect(active, today) {
+                if (active) syncHealth(applicationContext, store, today)
+            }
             // the session asks before leaving, so it handles back itself
             BackHandler(screen != "today" && screen != "session") {
                 open(
                     when (screen) {
                         "measure", "blood", "library", "history", "test" -> "body"
-                        "reminders" -> "file"
+                        "reminders", "habits" -> "file"
                         "intention", "debrief", "settle", "lookback" -> "spirit"
                         "sit" -> sitFrom
                         else -> "today"
@@ -124,7 +129,11 @@ class MainActivity : ComponentActivity() {
                 "reminders" -> RemindersScreen(active) { open("file") }
                 "rings" -> RingsScreen(store, today, open)
                 "file" -> FileScreen(store, today, open)
-                else -> TodayScreen(store, today, open)
+                "habits" -> HabitsScreen(store, today) { open("file") }
+                else -> if (screen.startsWith("timer:")) {
+                    val id = screen.removePrefix("timer:")
+                    TimerScreen(store, id, active, onDone = { mark(id) }, onBack = toToday)
+                } else TodayScreen(store, today, open)
             }
         }
     }

@@ -47,7 +47,7 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
         1f, 1.015f, infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "scale",
     )
     val first = store.first
-    val areas = listOf(store.bodyIds() to Clay, setOf("med") to Sage, setOf("learn") to Ochre)
+    val areas = listOf(store.area("Body") to Clay, store.area("Spirit") to Sage, store.area("Mind") to Ochre)
 
     Canvas(
         Modifier.size(side).graphicsLayer {

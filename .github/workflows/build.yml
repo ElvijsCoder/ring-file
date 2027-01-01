@@ -26,4 +26,4 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > app/release.p12
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ring-file.apk
-          gh release create "v0.9.$GITHUB_RUN_NUMBER" ring-file.apk --title "Ring File 0.9.$GITHUB_RUN_NUMBER" --notes "Mind, Spirit, icon and backup"
+          gh release create "v1.0.$GITHUB_RUN_NUMBER" ring-file.apk --title "Ring File 1.0.$GITHUB_RUN_NUMBER" --notes "Connected: steps, water, sleep, own habits, widget"

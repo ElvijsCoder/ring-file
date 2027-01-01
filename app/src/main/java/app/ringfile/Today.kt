@@ -49,15 +49,27 @@ private class Habit(val id: String, val name: String, val sub: String, val color
 private fun habit(store: Store, id: String, d: LocalDate) = when (id) {
     "learn" -> {
         val book = store.books.firstOrNull { it.id == store.current && it.active } ?: store.books.firstOrNull { it.active }
-        Habit(id, "Learn", if (book == null) "Your shelf · 5 min" else "${book.title}, ${book.unit} ${book.page} · 5 min", Olive, "learn")
+        Habit(id, "Learn", if (book == null) "Your shelf · 5 min" else "${shortTitle(book.title)}, ${book.unit} ${book.page} · 5 min", Olive, "learn")
     }
     "med" -> Habit(id, "Meditate", "Sit · 2 to 10 min", Green, "sit")
-    "water" -> Habit(id, "Water", if (isWorkoutDay(d)) "2.3 litres on workout days" else "2 litres", Rust, null)
+    "water" -> {
+        val drunk = store.amounts("water")[d]
+        val goal = clean(waterGoal(d))
+        Habit(id, "Water", if (drunk == null) "$goal litres" else "${"%.2f".format(drunk)} of $goal L in Health Connect", Rust, null)
+    }
     "ex" -> Habit(id, "Exercise", "Noon · about ${minutesFor(blockWeek(ChronoUnit.DAYS.between(store.blockStart, d)))} min", Rust, "session")
-    else -> Habit(id, id.removePrefix("focus:"), "Body focus", Rust, null)
+    else -> {
+        val own = store.mine.firstOrNull { it.id == id }
+        if (own == null) Habit(id, store.name(id), "Body focus", Rust, null)
+        else Habit(
+            id, own.name,
+            listOfNotNull(own.after.takeIf { it.isNotEmpty() }?.let { "After $it" }, own.small.takeIf { it.isNotEmpty() }).joinToString(" · ")
+                .ifEmpty { own.area },
+            when (own.area) { "Body" -> Rust; "Spirit" -> Green; else -> Olive },
+            when (own.tick) { "timer" -> "timer:$id"; "steps" -> "body"; else -> null },
+        )
+    }
 }
-
-private val Names = mapOf("learn" to "Learn", "med" to "Meditate", "water" to "Water", "ex" to "Exercise")
 
 @Composable
 fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
@@ -106,7 +118,7 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
                 val missed = missedYesterday(today, first, store::habits, store::done)
                 val still = missed.filter { it in left }
                 if (still.isNotEmpty()) Label(
-                    "Missed yesterday: ${still.joinToString { Names[it] ?: it.removePrefix("focus:") }}. Don't miss twice.",
+                    "Missed yesterday: ${still.joinToString { store.name(it) }}. Don't miss twice.",
                     17, Rust, Modifier.padding(top = 4.dp), italic = true,
                 )
             }
@@ -130,9 +142,9 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
 private fun AreaCards(store: Store, today: LocalDate, first: LocalDate, open: (String) -> Unit) {
     val weekStart = first.plusDays(ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7 * 7)
     val cards = listOf(
-        Triple("Body", store.bodyIds(), "body") to Clay,
-        Triple("Spirit", setOf("med"), "spirit") to Sage,
-        Triple("Mind", setOf("learn"), "learn") to Ochre,
+        Triple("Body", store.area("Body"), "body") to Clay,
+        Triple("Spirit", store.area("Spirit"), "spirit") to Sage,
+        Triple("Mind", store.area("Mind"), "learn") to Ochre,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cards.forEach { (card, color) ->

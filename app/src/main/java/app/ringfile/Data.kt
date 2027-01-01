@@ -73,6 +73,60 @@ class Store(context: Context) {
         get() = read { spirit.getString("more", null) ?: "" }
         set(v) = write(spirit) { putString("more", v) }
 
+    // steps, water, sleep
+    private val health = context.getSharedPreferences("health", Context.MODE_PRIVATE)
+    fun amounts(key: String): Map<LocalDate, Double> = entries(key).associate { it.date() to it.getDouble("v") }
+    /** Puts the new days in and keeps about two months. */
+    fun merge(key: String, new: Map<LocalDate, Double>) {
+        val all = amounts(key) + new
+        val kept = all.keys.sorted().takeLast(60).map { entry(it).put("v", all.getValue(it)) }
+        setEntries(key, kept)
+    }
+    /** Steps counted by phone and watch, plus walks ticked by hand at about 100 steps a minute. */
+    fun steps(d: LocalDate): Int = (amounts("steps")[d] ?: 0.0).toInt() +
+        entries("walk").filter { it.date() == d }.sumOf { it.getInt("min") } * 100
+    val goal: Int get() = read { health.getInt("goal", 6000) }
+    val goalSet: LocalDate? get() = read { health.getString("goalSet", null)?.let(LocalDate::parse) }
+    fun setGoal(goal: Int, on: LocalDate) = write(health) {
+        putInt("goal", goal)
+        putString("goalSet", on.toString())
+    }
+
+    // your own habits
+    private val own = context.getSharedPreferences("mine", Context.MODE_PRIVATE)
+    val mine: List<MyHabit>
+        get() = entries("mine").map { o ->
+            MyHabit(
+                o.getString("id"), o.getString("name"), o.getString("area"), o.getString("after"), o.getString("small"),
+                o.getString("days").map { it - '0' }.toSet(), o.getString("tick"), o.getInt("amount"), o.date(),
+                o.getString("pauses").split(";").filter { it.isNotEmpty() }.map {
+                    val (from, to) = it.split("/")
+                    LocalDate.parse(from) to to.takeIf { end -> end.isNotEmpty() }?.let(LocalDate::parse)
+                },
+            )
+        }
+    private fun saveMine(list: List<MyHabit>) = setEntries("mine", list.map { h ->
+        entry(h.added).put("id", h.id).put("name", h.name).put("area", h.area).put("after", h.after).put("small", h.small)
+            .put("days", h.days.sorted().joinToString("")).put("tick", h.tick).put("amount", h.amount)
+            .put("pauses", h.pauses.joinToString(";") { "${it.first}/${it.second ?: ""}" })
+    })
+    fun add(habit: MyHabit) = saveMine(mine + habit)
+    fun remove(id: String) = saveMine(mine.filter { it.id != id })
+    fun pause(id: String, today: LocalDate, on: Boolean) = saveMine(mine.map { h ->
+        if (h.id != id) h
+        else MyHabit(
+            h.id, h.name, h.area, h.after, h.small, h.days, h.tick, h.amount, h.added,
+            if (on) h.pauses + (today to null) else h.pauses.map { it.first to (it.second ?: today) },
+        )
+    })
+    fun name(id: String): String = when (id) {
+        "learn" -> "Learn"
+        "med" -> "Meditate"
+        "water" -> "Water"
+        "ex" -> "Exercise"
+        else -> if (id.startsWith("my:")) mine.firstOrNull { it.id == id }?.name ?: "Removed habit" else id.removePrefix("focus:")
+    }
+
     // training
     fun target(moveId: String): Int = read { training.getInt(moveId, Moves.getValue(moveId).start) }
     fun setTarget(moveId: String, value: Int) = write(training) { putInt(moveId, value) }
@@ -98,10 +152,15 @@ class Store(context: Context) {
     var sessions: List<JSONObject>
         get() = list(training, "log")
         set(v) = save(training, "log", v)
-    /** weight, tape, photos, blood, walk: each entry has a date under "d". */
+    /** Lists where each entry has a date under "d". */
     fun entries(key: String): List<JSONObject> = list(prefsFor(key), key)
     fun setEntries(key: String, items: List<JSONObject>) = save(prefsFor(key), key, items)
-    private fun prefsFor(key: String) = if (key in setOf("intention", "debriefs", "sits")) spirit else body
+    private fun prefsFor(key: String) = when (key) {
+        "intention", "debriefs", "sits" -> spirit
+        "steps", "water", "sleep" -> health
+        "mine" -> own
+        else -> body
+    }
 
     var height: Double
         get() = read { body.getFloat("height", 0f).toDouble() }
@@ -114,8 +173,14 @@ class Store(context: Context) {
 
     // what counts for each day and area
     fun habits(d: LocalDate): List<String> =
-        listOfNotNull("learn", "med", "water", "ex".takeIf { isWorkoutDay(d) }) + focus.sorted().map { "focus:$it" }
-    fun bodyIds(): Set<String> = setOf("water", "ex") + focus.map { "focus:$it" }
+        listOfNotNull("learn", "med", "water", "ex".takeIf { isWorkoutDay(d) }) + focus.sorted().map { "focus:$it" } +
+            mine.filter { it.on(d) }.map { it.id }
+    /** Every habit that counts towards an area, paused ones too, so past days keep their rings. */
+    fun area(name: String): Set<String> = when (name) {
+        "Body" -> setOf("water", "ex") + focus.map { "focus:$it" }
+        "Spirit" -> setOf("med")
+        else -> setOf("learn")
+    } + mine.filter { it.area == name }.map { it.id }
 }
 
 fun JSONObject.date(): LocalDate = LocalDate.parse(getString("d"))

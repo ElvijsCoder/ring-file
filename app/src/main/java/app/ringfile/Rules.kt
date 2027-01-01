@@ -60,3 +60,59 @@ class Sat(val sound: String, val minutes: Int, val after: String)
 fun calmest(sits: List<Sat>): Pair<String, Int>? =
     sits.filter { it.after in Feelings }.groupBy { it.sound to it.minutes }.filter { it.value.size >= 3 }
         .maxByOrNull { group -> group.value.map { Feelings.indexOf(it.after) }.average() }?.key
+
+// Steps, water and sleep
+
+fun waterGoal(d: LocalDate) = if (isWorkoutDay(d)) 2.3 else 2.0
+
+/**
+ * The step goal and the day it was set, or null to leave it alone. It starts at your own average plus 1,000
+ * and goes up 500 a week while you reach it on most days, never past 10,000.
+ */
+fun stepGoal(goal: Int, setOn: LocalDate?, today: LocalDate, steps: Map<LocalDate, Int>): Pair<Int, LocalDate>? {
+    val week = (1L..7L).mapNotNull { steps[today.minusDays(it)]?.takeIf { n -> n > 0 } }
+    if (setOn == null) {
+        if (week.size < 3) return null
+        return ((week.average().toInt() + 1000 + 250) / 500 * 500).coerceIn(3000, 10_000) to today
+    }
+    if (today < setOn.plusDays(7)) return null
+    return (if (week.count { it >= goal } >= 4) minOf(goal + 500, 10_000) else goal) to today
+}
+
+/** Rough energy and distance for walking. */
+fun kcal(steps: Int, kg: Double): Int = (steps * kg * 0.00055).toInt()
+fun km(steps: Int, heightCm: Double): Double = steps * heightCm * 0.414 / 100_000
+
+/** Minutes of the night and of naps among the sleeps that ended on [day]. The longest, if 3 hours or more, is the night. */
+fun sleepOf(sleeps: List<Pair<LocalDateTime, LocalDateTime>>, day: LocalDate): Pair<Int, Int> {
+    val minutes = sleeps.filter { it.second.toLocalDate() == day }
+        .map { java.time.temporal.ChronoUnit.MINUTES.between(it.first, it.second).toInt() }
+    val night = minutes.maxOrNull()?.takeIf { it >= 180 } ?: 0
+    return night to minutes.sum() - night
+}
+
+// Your own habits
+
+class MyHabit(
+    val id: String, val name: String, val area: String, val after: String, val small: String,
+    /** 1 is Monday. */
+    val days: Set<Int>,
+    /** "hand", "timer" or "steps", with [amount] minutes or steps. */
+    val tick: String, val amount: Int, val added: LocalDate,
+    /** From (included) to (not included); an open pause has no end. */
+    val pauses: List<Pair<LocalDate, LocalDate?>> = emptyList(),
+) {
+    val paused get() = pauses.any { it.second == null }
+    fun on(d: LocalDate) = d >= added && d.dayOfWeek.value in days &&
+        pauses.none { d >= it.first && (it.second == null || d < it.second!!) }
+}
+
+/** The day another habit may be added: at most two, two weeks apart. Null when both places are taken. */
+fun nextHabitFrom(added: List<LocalDate>, today: LocalDate): LocalDate? =
+    if (added.size >= 2) null else maxOf(today, added.maxOfOrNull { it.plusDays(14) } ?: today)
+
+/** A long book title cut to fit one line. */
+fun shortTitle(title: String): String {
+    val main = title.substringBefore(" - ").substringBefore(":").trim()
+    return if (main.length <= 32) main else main.take(30).trim() + "…"
+}

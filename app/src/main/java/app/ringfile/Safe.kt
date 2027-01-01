@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 
-private val Kept = listOf("days", "training", "body", "books", "spirit", "reminders")
+private val Kept = listOf("days", "training", "body", "books", "spirit", "reminders", "health", "mine")
 
 private fun prefs(c: Context, name: String) = c.getSharedPreferences(name, Context.MODE_PRIVATE)
 
