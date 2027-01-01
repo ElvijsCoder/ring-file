@@ -26,4 +26,4 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > app/release.p12
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ring-file.apk
-          gh release create "v0.6.$GITHUB_RUN_NUMBER" ring-file.apk --title "Ring File 0.6.$GITHUB_RUN_NUMBER" --notes "Book look up and covers"
+          gh release create "v0.7.$GITHUB_RUN_NUMBER" ring-file.apk --title "Ring File 0.7.$GITHUB_RUN_NUMBER" --notes "Reminders"

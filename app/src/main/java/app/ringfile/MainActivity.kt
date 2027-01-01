@@ -1,6 +1,7 @@
 package app.ringfile
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -87,8 +89,17 @@ class MainActivity : ComponentActivity() {
         shelf.edit().putString("list", list.toJson()).apply()
     }
 
+    // the screen a notification asked for
+    private var request by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        request = intent.getStringExtra("open")
+    }
+
     override fun onStart() {
         super.onStart()
+        scheduleReminders(this)
         active = true
     }
 
@@ -114,9 +125,20 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         books = booksFrom(shelf.getString("list", null) ?: "[]")
+        if (savedInstanceState == null) request = intent.getStringExtra("open")
         setContent {
             // saveable, so a rebuilt screen comes back to the same place
             var screen by rememberSaveable { mutableStateOf("today") }
+            var quick by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(request) {
+                val asked = request ?: return@LaunchedEffect
+                // "today" leaves you where you are, so a running session isn't lost
+                if (asked != "today" && !(screen == "session" && asked == "short")) {
+                    quick = asked == "short"
+                    screen = if (quick) "session" else asked
+                }
+                request = null
+            }
             if (screen == "sit") {
                 BackHandler { screen = "today" }
                 SitScreen(
@@ -128,12 +150,18 @@ class MainActivity : ComponentActivity() {
                 )
             } else if (screen == "session") {
                 val week = (ChronoUnit.DAYS.between(start(), today) / 7).toInt().coerceAtLeast(0)
-                SessionScreen(active, today.dayOfWeek, week, training, onBack = { screen = "today" }, onDone = { mark("ex") })
+                SessionScreen(active, quick, today.dayOfWeek, week, training, onBack = { screen = "today" }, onDone = { mark("ex") })
             } else if (screen == "learn") {
                 BackHandler { screen = "today" }
                 ReadingScreen(books, ::saveBooks, onRead = { mark("learn") }, onBack = { screen = "today" })
+            } else if (screen == "reminders") {
+                BackHandler { screen = "today" }
+                RemindersScreen(active) { screen = "today" }
             } else {
-                Today { screen = it }
+                Today {
+                    quick = false
+                    screen = it
+                }
             }
         }
     }
@@ -176,6 +204,8 @@ class MainActivity : ComponentActivity() {
                 }
                 HabitRow(h, h.id in ticked, tap) { toggle(h.id) }
             }
+            HorizontalDivider(color = Hair)
+            TextLink("Reminders", Rust) { open("reminders") }
             Spacer(Modifier.height(16.dp))
         }
     }

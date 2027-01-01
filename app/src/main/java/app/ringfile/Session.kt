@@ -50,9 +50,9 @@ class Training(
 )
 
 @Composable
-fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training, onBack: () -> Unit, onDone: () -> Unit) {
-    var phase by rememberSaveable { mutableStateOf(INTRO) }
-    var short by rememberSaveable { mutableStateOf(false) }
+fun SessionScreen(active: Boolean, startShort: Boolean, day: DayOfWeek, week: Int, training: Training, onBack: () -> Unit, onDone: () -> Unit) {
+    var phase by rememberSaveable { mutableStateOf(if (startShort) WARM else INTRO) }
+    var short by rememberSaveable { mutableStateOf(startShort) }
     var i by rememberSaveable { mutableStateOf(0) }
     var rest by rememberSaveable { mutableStateOf(0) }
     var hold by rememberSaveable { mutableStateOf(0) }
