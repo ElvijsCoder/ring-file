@@ -40,8 +40,8 @@ class HealthTest {
     }
 
     @Test fun waterTitlesAndEstimates() {
-        assertEquals(2.3, waterGoal(day))
-        assertEquals(2.0, waterGoal(day.plusDays(1)))
+        assertEquals(2.3, waterGoal(day), 0.001)
+        assertEquals(2.0, waterGoal(day.plusDays(1)), 0.001)
         assertEquals("Atomic Habits", shortTitle("Atomic Habits: An Easy Way"))
         assertTrue(shortTitle("Allen Carr's Easy Way to Quit Smoking Without Willpower - Includes").length <= 31)
         assertEquals(440, kcal(10_000, 80.0))
