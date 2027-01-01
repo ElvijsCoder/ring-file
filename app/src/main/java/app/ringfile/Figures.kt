@@ -1,86 +1,57 @@
 package app.ringfile
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+// Generated from figures.py: two poses per move, x 0..334, y 44..220, floor at 214.
 
-private class Pose(d: String, val head: Pair<Float, Float>, val bag: Pair<Float, Float>? = null) {
-    val path: Path = PathParser().parsePathString(d).toPath()
-}
+class Pose(val path: String, val head: Pair<Float, Float>, val bag: Pair<Float, Float>?)
+class Drawing(val a: Pose, val b: Pose?, val props: String)
 
-private val Figures: Map<String, Pair<Pose, Pose?>> = mapOf(
-    "pushup" to Pair<Pose, Pose?>(Pose("M50 206L140 175L232 145L237 177L240 208", 260f to 134f), Pose("M50 206L140 197L232 188L204 172L240 208", 261f to 182f)),
-    "row" to Pair<Pose, Pose?>(Pose("M150 212L165 172L130 140L205 122L207 158L208 188", 232f to 110f, 208f to 188f), Pose("M150 212L165 172L130 140L205 122L168 112L192 142", 232f to 110f, 192f to 142f)),
-    "split" to Pair<Pose, Pose?>(Pose("M200 212L182 174L150 140L155 90M150 140L126 178L100 208", 159f to 68f), Pose("M200 212L202 172L150 176L153 126M150 176L134 208L95 208", 157f to 104f)),
-    "pike" to Pair<Pose, Pose?>(Pose("M90 210L165 96L208 140L226 174L240 210", 226f to 156f), Pose("M90 210L168 104L214 166L190 180L240 210", 240f to 184f)),
-    "slbridge" to Pair<Pose, Pose?>(Pose("M92 208L152 208L196 162L216 212M152 208L200 180L248 158", 66f to 200f), Pose("M92 208L156 172L204 154L216 212M156 172L210 146L262 126", 66f to 200f)),
-    "plank" to Pair<Pose, Pose?>(Pose("M70 210L150 185L222 170L224 208L258 208", 248f to 160f), null),
-    "wallpush" to Pair<Pose, Pose?>(Pose("M80 200L129 138L176 82L218 90L262 92", 190f to 58f), Pose("M80 200L147 147L206 104L214 140L262 92", 225f to 85f)),
+val Figures: Map<String, Drawing> = mapOf(
+    "wallpush" to Drawing(Pose("M80 206L129 144L176 88L218 96L262 98", 190f to 64f, null), Pose("M80 206L147 153L206 110L214 146L262 98", 225f to 91f, null), "M268 26V214"),
+    "tablepush" to Drawing(Pose("M70 212L140 165L204 117L224 140L244 162", 221f to 101f, null), Pose("M70 212L150 180L222 143L208 165L244 162", 241f to 131f, null), "M236 165H300M292 165V214"),
+    "kneepush" to Drawing(Pose("M70 196L112 210L175 170L232 140L236 176L240 210", 258f to 128f, null), Pose("M70 196L112 210L183 192L240 180L210 172L240 210", 266f to 176f, null), ""),
+    "pushup" to Drawing(Pose("M50 210L140 177L232 145L237 178L240 212", 260f to 134f, null), Pose("M50 210L140 200L232 188L204 172L240 212", 261f to 182f, null), ""),
+    "slowpush" to Drawing(Pose("M50 210L140 177L232 145L237 178L240 212", 260f to 134f, null), Pose("M50 210L140 192L232 172L214 160L240 212", 261f to 165f, null), ""),
+    "feetpush" to Drawing(Pose("M54 166L146 166L232 150L236 181L240 212", 260f to 142f, null), Pose("M54 166L146 188L232 192L204 176L240 212", 261f to 188f, null), "M30 170H72M36 170V214M66 170V214"),
+    "ytraise" to Drawing(Pose("M60 212L120 210L200 210L232 204L272 206", 222f to 196f, null), Pose("M60 212L120 210L196 200L236 180L270 164", 222f to 182f, null), ""),
+    "onearmrow" to Drawing(Pose("M150 212L165 172L130 140L205 122L207 158L208 188M205 122L246 140L256 165", 232f to 110f, 208f to 188f), Pose("M150 212L165 172L130 140L205 122L168 112L192 142M205 122L246 140L256 165", 232f to 110f, 192f to 142f), "M236 165H286M246 165V214M278 165V214"),
+    "row" to Drawing(Pose("M150 212L165 172L130 140L205 122L207 158L208 188", 232f to 110f, 208f to 188f), Pose("M150 212L165 172L130 140L205 122L168 112L192 142", 232f to 110f, 192f to 142f), ""),
+    "pausedrow" to Drawing(Pose("M150 212L165 172L130 140L205 122L200 150L198 172", 232f to 110f, 198f to 172f), Pose("M150 212L165 172L130 140L205 122L162 114L184 138", 232f to 110f, 184f to 138f), ""),
+    "bandrow" to Drawing(Pose("M92 210L168 206L216 206M168 206L222 196L258 210M150 206L160 150M160 154L205 178L250 206", 162f to 126f, null), Pose("M92 210L168 206L216 206M168 206L222 196L258 210M150 206L160 150M160 154L128 180L176 186", 162f to 126f, null), "M258 198V214"),
+    "pullapart" to Drawing(Pose("M150 214L156 160L167 134L178 160L184 214M167 134V92M167 100L150 104L140 108M167 100L184 104L194 108", 167f to 70f, null), Pose("M150 214L156 160L167 134L178 160L184 214M167 134V92M167 100L130 100L96 100M167 100L204 100L238 100", 167f to 70f, null), ""),
+    "chairsquat" to Drawing(Pose("M176 214L176 180L172 142L174 92M174 100L204 108L230 108", 178f to 70f, null), Pose("M176 214L188 174L140 166L164 118M164 126L196 134L224 134", 174f to 97f, null), "M96 165H134M98 165V214M132 165V214M98 165V112"),
+    "squat" to Drawing(Pose("M168 214L170 178L166 142L168 92M168 100L196 112L222 110", 172f to 70f, null), Pose("M168 214L196 180L148 176L174 128M174 136L206 142L234 140", 186f to 108f, null), ""),
+    "packsquat" to Drawing(Pose("M168 214L170 178L166 142L168 92M168 100L186 126L196 112", 172f to 70f, 196f to 100f), Pose("M168 214L196 180L148 176L174 128M174 136L194 160L204 144", 186f to 108f, 204f to 132f), ""),
+    "lunge" to Drawing(Pose("M166 214L168 178L164 142L166 92M166 100L170 126L172 150", 169f to 70f, null), Pose("M206 214L202 172L150 178L153 126M150 178L132 208L94 210M153 134L158 160L160 178", 157f to 104f, null), ""),
+    "split" to Drawing(Pose("M200 212L182 174L150 140L155 90M150 140L126 178L100 210", 159f to 68f, null), Pose("M200 212L202 172L150 176L153 126M150 176L134 208L95 210", 157f to 104f, null), ""),
+    "rearsplit" to Drawing(Pose("M204 214L190 176L156 140L160 90M156 140L128 176L90 164", 164f to 68f, null), Pose("M204 214L206 174L156 178L160 128M156 178L134 206L90 164", 164f to 106f, null), "M62 168H112M70 168V214M104 168V214"),
+    "calf" to Drawing(Pose("M166 214L168 178L166 142L168 92M168 100L214 118L262 112", 171f to 70f, null), Pose("M170 214L164 202L166 168L164 130L166 80M166 88L214 110L262 112", 169f to 58f, null), "M268 26V214"),
+    "wallangel" to Drawing(Pose("M150 214L156 165L167 140L178 165L184 214M167 140V92M167 98L138 112L136 82M167 98L196 112L198 82", 167f to 70f, null), Pose("M150 214L156 165L167 140L178 165L184 214M167 140V92M167 98L146 70L150 46M167 98L188 70L184 46", 167f to 72f, null), "M100 46V214M234 46V214"),
+    "frontraise" to Drawing(Pose("M166 214L168 178L164 142L166 92M166 100L172 128L178 150", 169f to 70f, 178f to 150f), Pose("M166 214L168 178L164 142L166 92M166 100L198 100L228 98", 169f to 70f, 228f to 98f), ""),
+    "overhead" to Drawing(Pose("M166 214L168 178L164 142L166 94M166 102L186 124L190 98", 169f to 72f, 194f to 84f), Pose("M166 214L168 178L164 142L166 94M166 102L186 78L188 50", 164f to 74f, 192f to 46f), ""),
+    "pikehands" to Drawing(Pose("M90 212L160 112L202 140L222 152L246 165", 222f to 158f, null), Pose("M90 212L164 118L214 158L200 138L246 165", 238f to 176f, null), "M236 168H300M292 168V214"),
+    "pike" to Drawing(Pose("M90 212L165 100L208 142L226 175L240 212", 226f to 158f, null), Pose("M90 212L168 106L214 166L190 182L240 212", 240f to 185f, null), ""),
+    "feetpike" to Drawing(Pose("M76 166L160 106L196 152L214 182L230 212", 216f to 166f, null), Pose("M76 166L164 112L206 170L182 188L230 212", 232f to 188f, null), "M52 170H94M58 170V214M88 170V214"),
+    "bridge" to Drawing(Pose("M92 210L150 210L196 166L216 212", 66f to 201f, null), Pose("M92 210L156 174L204 156L216 212", 66f to 201f, null), ""),
+    "slbridge" to Drawing(Pose("M92 210L152 210L196 164L216 212M152 210L200 182L248 160", 66f to 201f, null), Pose("M92 210L156 174L204 156L216 212M156 174L210 148L262 128", 66f to 201f, null), ""),
+    "thrust" to Drawing(Pose("M92 160L142 200L200 170L222 212", 74f to 148f, 138f to 182f), Pose("M92 160L150 158L212 160L222 212", 70f to 150f, 148f to 136f), "M50 168H100M56 168V214M94 168V214"),
+    "packdeadlift" to Drawing(Pose("M168 214L170 180L166 142L168 92M168 98L170 126L172 152", 171f to 70f, 172f to 152f), Pose("M168 214L176 180L146 146L214 122M214 122L214 152L214 178", 240f to 112f, 214f to 178f), ""),
+    "deadlift" to Drawing(Pose("M168 214L170 178L166 142L168 92M168 98L170 126L172 150", 171f to 70f, null), Pose("M172 214L174 178L166 144L230 138L232 168L232 192M166 144L112 140L62 136", 256f to 134f, null), ""),
+    "deadbug" to Drawing(Pose("M240 214L208 212H130M150 212V168M146 212V168M208 212V174L244 174M208 212L204 172L238 170", 106f to 204f, null), Pose("M130 210H208M150 210L112 196L80 186M146 210V168M208 210L252 200L292 196M208 210V174L244 174", 106f to 202f, null), ""),
+    "birddog" to Drawing(Pose("M96 212L130 212L140 164L220 156L222 184L224 212", 244f to 146f, null), Pose("M96 212L130 212L140 164L220 156L222 184L224 212M140 164L96 156L48 150M220 156L252 146L292 136", 242f to 144f, null), ""),
+    "plank" to Drawing(Pose("M70 212L150 188L222 172L224 210L258 210", 248f to 162f, null), null, ""),
+    "sideplank" to Drawing(Pose("M70 212L152 190L228 166L232 212L262 212M228 166L232 120L234 76", 252f to 152f, null), null, ""),
+    "longplank" to Drawing(Pose("M50 212L140 196L220 180L258 210L288 210", 246f to 172f, null), null, ""),
+    "hollow" to Drawing(Pose("M92 190L130 206L178 210L222 200L264 190M130 206L96 174L62 164", 112f to 182f, null), null, ""),
+    "march" to Drawing(Pose("M166 214L168 178L164 142L166 92M166 100L150 124L160 148", 169f to 70f, null), Pose("M166 214L168 178L164 142L166 92L166 100M164 142L204 146L200 184M166 100L196 118L206 96", 169f to 70f, null), ""),
+    "armcircles" to Drawing(Pose("M150 214L156 170L167 142L178 170L184 214M167 142V92M167 100L126 100L88 100M167 100L208 100L246 100", 167f to 70f, null), Pose("M150 214L156 170L167 142L178 170L184 214M167 142V92M167 100L134 74L102 52M167 100L200 74L232 52", 167f to 70f, null), ""),
+    "hipcircles" to Drawing(Pose("M146 214L150 180L156 144L178 144L184 180L188 214M167 144L162 92M164 100L136 122L156 144M164 100L192 122L178 144", 160f to 70f, null), Pose("M146 214L154 180L166 144L188 144L186 180L188 214M177 144L172 92M174 100L150 122L166 144M174 100L200 122L188 144", 170f to 70f, null), ""),
+    "easysquat" to Drawing(Pose("M168 214L170 178L166 142L168 92M168 100L196 112L222 110", 172f to 70f, null), Pose("M168 214L190 180L156 162L174 114M174 122L204 130L232 128", 184f to 93f, null), ""),
+    "catcow" to Drawing(Pose("M96 212L130 212L140 164Q178 128 220 162L222 188L224 212", 240f to 182f, null), Pose("M96 212L130 212L140 164Q178 190 220 156L222 184L224 212", 240f to 132f, null), ""),
+    "legswing" to Drawing(Pose("M166 214L168 178L166 142L168 92M168 100L214 116L262 108M166 142L196 172L224 196", 171f to 70f, null), Pose("M166 214L168 178L166 142L168 92M168 100L214 116L262 108M166 142L136 172L104 196", 171f to 70f, null), "M268 26V214"),
+    "chest" to Drawing(Pose("M196 214L198 180L192 142L196 92M196 100L230 96L232 64", 199f to 70f, null), Pose("M214 214L210 180L202 142L214 92M214 100L232 100L232 64", 220f to 70f, null), "M234 44V214"),
+    "thigh" to Drawing(Pose("M180 214L182 178L178 142L180 92M180 100L222 114L262 108M178 142L176 182L150 150L180 100", 183f to 70f, null), null, "M268 26V214"),
+    "hamstring" to Drawing(Pose("M150 214L146 180L140 148L196 130L214 162L244 196M140 148L198 182L246 212", 220f to 120f, null), null, ""),
+    "hipflexor" to Drawing(Pose("M216 214L218 174L168 180L166 128M168 180L140 212L96 212M166 136L194 150L214 170", 170f to 106f, null), null, ""),
+    "child" to Drawing(Pose("M92 210L190 212L126 190Q170 160 214 196L248 208L284 212", 228f to 200f, null), null, ""),
+    "breathing" to Drawing(Pose("M100 212L196 212L150 204M196 212L126 208M166 206L168 150M168 158L140 178L168 196M168 158L196 178L168 196", 168f to 128f, null), null, ""),
 )
-
-fun hasFigure(id: String) = id in Figures
-
-private fun DrawScope.pose(p: Pose, alpha: Float) {
-    val line = Stroke(5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val ink = Ink.copy(alpha = alpha)
-    drawPath(p.path, ink, style = line)
-    drawCircle(ink, 13f, Offset(p.head.first, p.head.second), style = line)
-    p.bag?.let { drawRoundRect(ink, Offset(it.first - 14f, it.second), Size(28f, 22f), CornerRadius(6f), style = line) }
-}
-
-/** A stick figure that fades between the start and the end of the move. */
-@Composable
-fun Figure(id: String, name: String) {
-    val (a, b) = Figures[id] ?: return
-    val mix by rememberInfiniteTransition(label = "move").animateFloat(
-        0f, 0f,
-        infiniteRepeatable(keyframes {
-            durationMillis = 5000
-            0f at 1500
-            1f at 2500
-            1f at 4000
-            0f at 5000
-        }, RepeatMode.Restart),
-        label = "mix",
-    )
-    // the wall drawing has its own frame
-    val wall = id == "wallpush"
-    val top = if (wall) 0f else 44f
-    val height = if (wall) 226f else 176f
-    Canvas(Modifier.fillMaxWidth().aspectRatio(334f / height).semantics { contentDescription = name }) {
-        val s = size.width / 334f
-        scale(s, pivot = Offset.Zero) {
-            translate(top = -top) {
-                val floor = if (wall) 208f else 214f
-                drawLine(Soft, Offset(30f, floor), Offset(if (wall) 268f else 304f, floor), 2f)
-                if (wall) drawLine(Soft, Offset(268f, 20f), Offset(268f, 208f), 2f)
-                if (b == null) pose(a, 1f)
-                else {
-                    pose(a, 1f - 0.9f * mix)
-                    pose(b, 0.1f + 0.9f * mix)
-                }
-            }
-        }
-    }
-}

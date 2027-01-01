@@ -1,77 +1,118 @@
 package app.ringfile
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Areas = listOf(setOf("water", "ex") to Clay, setOf("med") to Sage, setOf("learn") to Ochre)
-private const val PAST = 11
-
-/** A slightly uneven arc, like a growth ring. Angles in degrees, 0 at the top. */
-private fun DrawScope.ring(r: Float, seed: Int, from: Float, sweep: Float, color: Color, width: Float) {
-    val path = Path()
-    val steps = (sweep / 1.5f).toInt().coerceAtLeast(1)
-    for (i in 0..steps) {
-        val a = (from + sweep * i / steps - 90f) * (PI / 180).toFloat()
-        val w = 1f + 0.016f * sin(3 * a + seed * 0.7f) + 0.011f * sin(5 * a + seed * 1.9f) + 0.002f * sin(11 * a + seed)
-        val x = center.x + r * w * cos(a)
-        val y = center.y + r * w * sin(a)
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round))
-}
-
-/** The bold outer ring is this week. Earlier weeks sit inside it, oldest nearest the middle. */
+/**
+ * The tree, from the middle out: eight weeks as solid wood, the thirteen days before this one as lines,
+ * and today as the bold outer ring. Each ring has three thirds: Body, Spirit, Intellect.
+ */
 @Composable
-fun Tree(first: LocalDate, day: LocalDate, done: (LocalDate) -> Set<String>) {
-    val week = (ChronoUnit.DAYS.between(first, day) / 7).toInt().coerceAtLeast(0)
-    val weeks = (maxOf(0, week - PAST)..week).toList()
-    val fills = weeks.map { w ->
-        key(w) {
-            Areas.map { (ids, _) ->
-                val days = areaDays(first.plusWeeks(w.toLong()), ids, done)
-                val f by animateFloatAsState(days / 7f, tween(900), label = "ring")
-                f
+fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp = 264.dp) {
+    val grown = remember { Animatable(if (grow) 0f else 1f) }
+    LaunchedEffect(Unit) { grown.animateTo(1f, tween(1800, easing = FastOutSlowInEasing)) }
+    val warmth by animateFloatAsState(if (glow) 1f else 0f, tween(1200), label = "glow")
+    val breath by rememberInfiniteTransition(label = "breath").animateFloat(
+        1f, 1.015f, infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "scale",
+    )
+    val first = store.first
+    val areas = listOf(store.bodyIds() to Clay, setOf("med") to Sage, setOf("learn") to Ochre)
+
+    Canvas(
+        Modifier.size(side).graphicsLayer {
+            scaleX = breath
+            scaleY = breath
+        }.semantics {
+            contentDescription = "Growth rings for Body, Spirit and Intellect. Older weeks inside, today outside."
+        }
+    ) {
+        val r = size.minDimension / 2 / 1.02f
+        if (warmth > 0f) drawCircle(
+            Brush.radialGradient(listOf(Ochre.copy(alpha = 0.22f * warmth), Color.Transparent), center, r),
+            r, center,
+        )
+        val p = grown.value
+        drawCircle(Soft.copy(alpha = 0.7f), r * 0.045f, center)
+        // weeks
+        for (k in 0..7) {
+            val at = 0.12f + k * 0.052f
+            if (at > p) continue
+            val end = today.minusDays(14L + 7L * (7 - k))
+            val dates = (0L..6L).map { end.minusDays(it) }.filter { it >= first }
+            if (dates.isEmpty()) ring(r * at, k, 0f, 360f, Hair.copy(alpha = 0.55f), 1.dp.toPx())
+            else areas.forEachIndexed { n, (ids, color) ->
+                val days = dates.count { d -> store.done(d).any { it in ids } }
+                ring(r * at, k, -90f + n * 120f + 3f, 114f, color.copy(alpha = 0.12f + 0.78f * days / 7f), r * 0.043f)
             }
         }
-    }
-    Canvas(Modifier.size(280.dp)) {
-        val radius = size.minDimension / 2
-        val past = fills.dropLast(1)
-        for (slot in 0 until PAST) {
-            val r = radius * (0.13f + slot * 0.058f)
-            val fill = past.getOrNull(slot)
-            if (fill == null) {
-                ring(r, slot, 0f, 360f, Hair.copy(alpha = 0.45f), radius * 0.006f)
-            } else {
-                Areas.forEachIndexed { a, (_, color) ->
-                    ring(r, slot, a * 120f + 2f, 116f, color.copy(alpha = 0.15f + 0.85f * fill[a]), radius * (0.012f + 0.03f * fill[a]))
+        // days
+        for (i in 0..12) {
+            val at = 0.545f + i * 0.025f
+            if (at > p) continue
+            val d = today.minusDays(13L - i)
+            ring(r * at, 20 + i, 0f, 360f, Hair.copy(alpha = if (d < first) 0.4f else 0.8f), 0.8.dp.toPx())
+            if (d >= first) {
+                val done = store.done(d)
+                areas.forEachIndexed { n, (ids, color) ->
+                    if (done.any { it in ids }) ring(r * at, 20 + i, -90f + n * 120f + 3f, 114f, color, 2.4.dp.toPx())
                 }
             }
         }
-        Areas.forEachIndexed { a, (_, color) ->
-            val r = radius * 0.89f
-            val width = radius * 0.11f
-            ring(r, 12, a * 120f + 6f, 108f, color.copy(alpha = 0.16f), width)
-            val fill = fills.last()[a]
-            if (fill > 0f) ring(r, 12, a * 120f + 6f, 108f * fill, color, width)
+        // today
+        if (p > 0.9f) {
+            val done = store.done(today)
+            areas.forEachIndexed { n, (ids, color) ->
+                val due = ids.filter { it in store.habits(today) }
+                val part = if (due.isEmpty()) 0f else due.count { it in done }.toFloat() / due.size
+                val from = -90f + n * 120f + 5f
+                ring(r * 0.92f, 40, from, 110f, color.copy(alpha = 0.2f), r * 0.085f)
+                if (part > 0f) ring(r * 0.92f, 40, from, 110f * part, color, r * 0.085f)
+            }
         }
-        drawCircle(Ink, radius * 0.028f)
     }
+}
+
+/** An arc that wobbles a little, like real wood. */
+fun DrawScope.ring(r: Float, seed: Int, from: Float, sweep: Float, color: Color, width: Float) {
+    val steps = ceil(sweep / 2f).toInt().coerceAtLeast(1)
+    val path = Path()
+    for (i in 0..steps) {
+        val a = ((from + sweep * i / steps) * PI / 180).toFloat()
+        val wobble = 1f + 0.013f * sin(3 * a + seed * 0.7f) + 0.008f * sin(5 * a + seed * 1.9f)
+        val x = center.x + r * wobble * cos(a)
+        val y = center.y + r * wobble * sin(a)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    drawPath(path, color, style = Stroke(width, cap = StrokeCap.Butt))
 }

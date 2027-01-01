@@ -77,13 +77,13 @@ private fun openApp(c: Context, code: Int, screen: String) = PendingIntent.getAc
 
 private fun show(c: Context, i: Int) {
     val day = dayOf(LocalDateTime.now())
-    val done = c.getSharedPreferences("days", Context.MODE_PRIVATE).getStringSet(day.toString(), null) ?: emptySet()
-    val open = listOfNotNull("learn", "med", "water", "ex".takeIf { isWorkoutDay(day) }).filter { it !in done }
+    val store = Store(c)
+    val open = store.habits(day).filter { it !in store.done(day) }
     val names = mapOf("learn" to "Learn", "med" to "Meditate", "water" to "Water", "ex" to "Exercise")
     val (title, text, screen) = when {
         i == 0 && "med" in open -> Triple("Morning", "Two minutes of sitting starts the ring.", "sit")
         i == 1 && "ex" in open -> Triple("Workout time", "About 40 minutes, or 10 on a bad day.", "session")
-        i == 2 && open.isNotEmpty() -> Triple("${open.size} left today", open.joinToString { names.getValue(it) }, "today")
+        i == 2 && open.isNotEmpty() -> Triple("${open.size} left today", open.joinToString { names[it] ?: it.removePrefix("focus:") }, "today")
         else -> return
     }
     val manager = c.getSystemService(NotificationManager::class.java)
@@ -124,7 +124,7 @@ fun RemindersScreen(active: Boolean, onBack: () -> Unit) {
         Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
     ) {
-        Stamp("‹ TODAY", Rust, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))
+        Stamp("‹ FILE", Rust, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))
         Label("Reminders", 44)
         Label("Tap a time to change it.", 18, Soft)
         Spacer(Modifier.height(12.dp))

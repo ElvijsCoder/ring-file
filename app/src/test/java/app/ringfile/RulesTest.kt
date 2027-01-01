@@ -23,6 +23,13 @@ class RulesTest {
         assertEquals(LocalDateTime.of(2027, 1, 1, 21, 0), nextAt(fridayAfternoon, 1260, false))
     }
 
+    @Test fun aMissShowsTheNextDayOnly() {
+        val first = LocalDate.of(2027, 1, 1)
+        assertEquals(emptyList<String>(), missedYesterday(first, first, { listOf("learn") }, { emptySet() }))
+        assertEquals(listOf("med"), missedYesterday(first.plusDays(1), first, { listOf("learn", "med") }, { setOf("learn") }))
+        assertEquals(55, minutesLeft(listOf("learn", "med", "water", "ex")))
+    }
+
     @Test fun twoHabitsOnOneDayCountOnce() {
         val start = LocalDate.of(2027, 1, 1)
         val log = mapOf(start to setOf("water", "ex"), start.plusDays(7) to setOf("water"))

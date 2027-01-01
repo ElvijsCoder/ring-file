@@ -1,0 +1,142 @@
+package app.ringfile
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/** A page with the bottom bar, for Rings and File. */
+@Composable
+private fun Tab(here: String, title: String, open: (String) -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
+            Label(title, 44, modifier = Modifier.padding(top = 16.dp))
+            content()
+        }
+        BottomBar(here, open)
+    }
+}
+
+@Composable
+fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
+    val first = store.first
+    val areas = listOf(Triple("Body", store.bodyIds(), Clay), Triple("Spirit", setOf("med"), Sage), Triple("Intellect", setOf("learn"), Ochre))
+    Tab("rings", "Rings", open) {
+        Label("One ring for each week since ${short(first)}.", 18, Soft)
+        val weeks = (ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7).toInt()
+        // ponytail: the last year is plenty to scroll through
+        for (w in weeks downTo maxOf(0, weeks - 52)) {
+            val start = first.plusDays(7L * w)
+            val counts = areas.map { areaDays(start, it.second, store::done) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(64.dp)) {
+                    areas.forEachIndexed { n, area ->
+                        val from = -90f + n * 120f + 4f
+                        ring(size.minDimension * 0.4f, w, from, 112f, area.third.copy(alpha = 0.18f), 9.dp.toPx())
+                        if (counts[n] > 0) ring(size.minDimension * 0.4f, w, from, 112f * counts[n] / 7f, area.third, 9.dp.toPx())
+                    }
+                }
+                Column(Modifier.padding(start = 16.dp)) {
+                    Label("Week ${w + 1} · ${short(start)}", 21, bold = true)
+                    Label(areas.indices.joinToString(" · ") { "${areas[it].first} ${counts[it]}" }, 17, Soft)
+                }
+            }
+            HorizontalDivider(color = Hair)
+        }
+    }
+}
+
+private val Parts = listOf("Habits", "Training", "Books", "Body numbers", "Blood")
+
+private fun plain(json: String) = json.filter { it !in "{}\"" }.replace(",", ", ")
+
+/** Plain text of the parts you picked. Photos are never included. */
+private fun report(context: Context, store: Store, today: LocalDate, weeks: Int?, parts: Set<String>): String {
+    val from = weeks?.let { today.minusWeeks(it.toLong()) }?.let { maxOf(it, store.first) } ?: store.first
+    val out = StringBuilder("Ring File, ${short(from)} to ${short(today)} ${today.year}\n")
+    if ("Habits" in parts) {
+        out.append("\nHABITS\n")
+        var d = from
+        while (d <= today) {
+            out.append("$d: ${store.done(d).sorted().joinToString { it.removePrefix("focus:") }.ifEmpty { "nothing" }}\n")
+            d = d.plusDays(1)
+        }
+    }
+    if ("Training" in parts) {
+        out.append("\nTRAINING\n")
+        store.sessions.filter { it.date() >= from }.forEach { s ->
+            val items = s.getJSONArray("items")
+            val moves = (0 until items.length()).map { items.getJSONObject(it) }
+                .joinToString { "${it.getString("name")} ${it.getInt("target")} (${it.getString("feel").lowercase()})" }
+            out.append("${s.getString("d")} week ${s.getInt("week")}: $moves\n")
+        }
+    }
+    if ("Books" in parts) {
+        out.append("\nBOOKS AND COURSES\n")
+        val json = context.getSharedPreferences("books", Context.MODE_PRIVATE).getString("list", null) ?: "[]"
+        booksFrom(json).forEach { out.append("${it.title}: ${it.unit} ${it.page} of ${it.total}\n") }
+    }
+    if ("Body numbers" in parts) {
+        out.append("\nWEIGHT AND TAPE\n")
+        (store.entries("weight") + store.entries("tape")).filter { it.date() >= from }.sortedBy { it.date() }
+            .forEach { out.append(plain(it.toString())).append('\n') }
+    }
+    if ("Blood" in parts) {
+        out.append("\nBLOOD\n")
+        store.entries("blood").filter { it.date() >= from }.sortedBy { it.date() }.forEach { out.append(plain(it.toString())).append('\n') }
+    }
+    return out.toString()
+}
+
+@Composable
+fun FileScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
+    val context = LocalContext.current
+    var picked by rememberSaveable { mutableStateOf("Habits|Training") }
+    var period by rememberSaveable { mutableStateOf("4 weeks") }
+    Tab("file", "File", open) {
+        Section("SETTINGS")
+        Entry("Reminders", "Morning, workout and evening") { open("reminders") }
+
+        Section("SHARE A REPORT")
+        Label("Nothing is sent unless you press Share.", 18, Soft)
+        Chips(listOf("4 weeks", "12 weeks", "All"), period) { period = it }
+        val on = picked.split("|").filter { it.isNotEmpty() }.toSet()
+        Parts.forEach { part ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Label(part, 22, modifier = Modifier.padding(vertical = 12.dp))
+                TextLink(if (part in on) "Included ✓" else "Left out", if (part in on) Green else Soft) {
+                    picked = (if (part in on) on - part else on + part).joinToString("|")
+                }
+            }
+        }
+        Pill("Share", Rust) {
+            val weeks = when (period) { "4 weeks" -> 4; "12 weeks" -> 12; else -> null }
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report(context, store, today, weeks, on))
+            context.startActivity(Intent.createChooser(send, "Share report"))
+        }
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        Label("Ring File $version", 16, Soft, Modifier.padding(vertical = 16.dp))
+    }
+}

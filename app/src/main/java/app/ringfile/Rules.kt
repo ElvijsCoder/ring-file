@@ -26,3 +26,12 @@ fun nextAt(now: LocalDateTime, minute: Int, workoutDaysOnly: Boolean): LocalDate
     while (next <= now || (workoutDaysOnly && !isWorkoutDay(next.toLocalDate()))) next = next.plusDays(1)
     return next
 }
+
+/** Habits that were open yesterday, so today can say "don't miss twice". Nothing before the first day counts. */
+fun missedYesterday(today: LocalDate, first: LocalDate, habits: (LocalDate) -> List<String>, done: (LocalDate) -> Set<String>): List<String> {
+    val y = today.minusDays(1)
+    return if (y < first) emptyList() else habits(y).filter { it !in done(y) }
+}
+
+/** Rough minutes left today. Water takes no sitting-down time. */
+fun minutesLeft(open: List<String>): Int = open.sumOf { mapOf("learn" to 5, "med" to 10, "ex" to 40)[it] ?: 0 }

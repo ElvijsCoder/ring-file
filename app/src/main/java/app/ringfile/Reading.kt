@@ -1,7 +1,6 @@
 package app.ringfile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -28,12 +25,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -202,17 +194,4 @@ fun ReadingScreen(books: List<Book>, save: (List<Book>) -> Unit, onRead: () -> U
         }
         Spacer(Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun Field(name: String, value: String, number: Boolean = false, onChange: (String) -> Unit) {
-    Label(name, 17, Soft)
-    BasicTextField(
-        value, onChange,
-        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp).border(1.dp, Hair).padding(12.dp)
-            .semantics { contentDescription = name },
-        textStyle = TextStyle(color = Ink, fontFamily = Serif, fontSize = 22.sp),
-        singleLine = true,
-        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-    )
 }
