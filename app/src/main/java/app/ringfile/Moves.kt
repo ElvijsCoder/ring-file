@@ -37,7 +37,7 @@ val WarmUp = listOf("March on the spot" to "Lift the knees, swing the arms.", "A
 val CoolDown = listOf("Chest stretch" to "Forearm on a doorway, turn away. Both sides.", "Thigh stretch" to "Hold a wall, heel to seat. Both sides.", "Hamstring stretch" to "One leg out, reach forward. Both sides.", "Hip flexor stretch" to "Kneel on one knee, ease forward. Both sides.", "Child's pose" to "Sit back on your heels, arms long.", "Slow breathing" to "In for 4, out for 6.")
 
 /** One set of one move. */
-data class Step(val move: String, val set: Int, val sets: Int)
+data class Step(val move: String, val set: Int, val sets: Int, val pair: Int, val pairs: Int)
 
 /** Moves in pairs, taking turns. The short one is for bad days. */
 fun plan(day: DayOfWeek, week: Int, short: Boolean): List<Step> {
@@ -46,7 +46,15 @@ fun plan(day: DayOfWeek, week: Int, short: Boolean): List<Step> {
     else listOf(listOf("pushup", "row"), listOf("split", "pike"), listOf(if (wed) "deadlift" else "slbridge", if (wed) "sideplank" else "plank"))
     // ponytail: weeks 9-12 harder variations and the week 13 re-test are not built yet
     val sets = if (short) 2 else if (week >= 4) 4 else 3
-    return pairs.flatMap { pair -> (1..sets).flatMap { s -> pair.map { Step(it, s, sets) } } }
+    return pairs.flatMapIndexed { p, pair -> (1..sets).flatMap { s -> pair.map { Step(it, s, sets, p + 1, pairs.size) } } }
+}
+
+/** Seconds to rest after step i: short when switching to the partner move, full after a round. */
+fun restAfter(steps: List<Step>, i: Int, short: Boolean): Int {
+    val now = steps[i]
+    val next = steps.getOrNull(i + 1) ?: return 0
+    val sameRound = next.pair == now.pair && next.set == now.set
+    return if (sameRound) (if (short) 20 else 30) else (if (short) 45 else 75)
 }
 
 enum class Feel { EASY, RIGHT, HARD }

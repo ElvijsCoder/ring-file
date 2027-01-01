@@ -19,6 +19,13 @@ class MovesTest {
         assertEquals(6, plan(DayOfWeek.MONDAY, 0, true).size)
     }
 
+    @Test fun restIsShortInsideAPair() {
+        val steps = plan(DayOfWeek.MONDAY, 0, false)
+        assertEquals(30, restAfter(steps, 0, false))
+        assertEquals(75, restAfter(steps, 1, false))
+        assertEquals(0, restAfter(steps, steps.lastIndex, false))
+    }
+
     @Test fun targetsMoveWithHowItFelt() {
         assertEquals(13, nextTarget(12, false, Feel.RIGHT))
         assertEquals(10, nextTarget(12, false, Feel.HARD))

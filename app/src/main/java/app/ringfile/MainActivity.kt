@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
             saveTarget = { id, n -> log.edit().putInt(id, n).apply() },
             hurt = { log.getStringSet("hurt", null) ?: emptySet() },
             saveHurt = { log.edit().putStringSet("hurt", (log.getStringSet("hurt", null) ?: emptySet()) + it).apply() },
+            removeHurt = { log.edit().putStringSet("hurt", (log.getStringSet("hurt", null) ?: emptySet()) - it).apply() },
         )
     }
 

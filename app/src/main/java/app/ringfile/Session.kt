@@ -46,6 +46,7 @@ class Training(
     val saveTarget: (String, Int) -> Unit,
     val hurt: () -> Set<String>,
     val saveHurt: (String) -> Unit,
+    val removeHurt: (String) -> Unit,
 )
 
 @Composable
@@ -67,7 +68,6 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
     val planned = Moves.getValue(step.move)
     val move = if (planned.id in hurt.split(",")) Moves.getValue(planned.easier ?: planned.id) else planned
     val target = training.target(move.id)
-    val restFor = if (short) 45 else 75
 
     fun finish() {
         summary = feels.split(";").filter { it.isNotEmpty() }.joinToString("\n") {
@@ -88,8 +88,8 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
             rest = 0
             if (short) finish() else phase = COOL
         } else {
+            rest = restAfter(steps, i, short)
             i++
-            rest = restFor
         }
     }
 
@@ -146,7 +146,7 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
                     Line(shown.name, "${training.target(shown.id)} ${shown.unit.suffix}")
                 }
                 Spacer(Modifier.height(20.dp))
-                Button("Start · about ${if (week >= 4) 45 else 35} min", Rust) { phase = WARM }
+                Button("Start · about ${if (week >= 4) 50 else 40} min", Rust) { phase = WARM }
                 Spacer(Modifier.height(12.dp))
                 Button("Bad day? 10 minutes", Soft) {
                     short = true
@@ -155,8 +155,13 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
             }
             WARM -> Timed("Warm-up", if (short) WarmUp.take(3) else WarmUp, active) { phase = WORK }
             WORK -> {
-                Label("Move ${steps.map { it.move }.distinct().indexOf(step.move) + 1} · set ${step.set} of ${step.sets}", 18, Soft)
+                Label("Pair ${step.pair} of ${step.pairs} · round ${step.set} of ${step.sets}", 18, Soft)
                 Label(move.name, 36)
+                steps.getOrNull(i + 1)?.let { after ->
+                    val m = Moves.getValue(after.move)
+                    val name = if (m.id in hurt.split(",")) Moves.getValue(m.easier ?: m.id).name else m.name
+                    Label("Next: $name", 18, Soft, italic = true)
+                }
                 if (hasFigure(move.id)) Figure(move.id, move.name) else Label("No drawing yet. Follow the steps.", 17, Soft, italic = true)
                 move.how.forEachIndexed { n, text ->
                     Label("${n + 1}  $text", 20, modifier = Modifier.padding(top = 6.dp))
@@ -205,6 +210,11 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
                         if (move.easier != null) Link("This hurts", Rust) {
                             training.saveHurt(move.id)
                             hurt = "$hurt,${move.id}"
+                            hold = 0
+                        }
+                        if (move.id != planned.id) Link("Undo swap", Soft) {
+                            training.removeHurt(planned.id)
+                            hurt = hurt.split(",").filter { it != planned.id }.joinToString(",")
                             hold = 0
                         }
                     }
