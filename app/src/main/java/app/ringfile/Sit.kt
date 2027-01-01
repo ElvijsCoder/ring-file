@@ -42,7 +42,12 @@ import kotlinx.coroutines.delay
 
 /** active is false while the app is in the background: the sit and its sound pause. */
 @Composable
-fun SitScreen(active: Boolean, startSound: String, onSound: (String) -> Unit, onBack: () -> Unit, onDone: () -> Unit) {
+fun SitScreen(
+    active: Boolean, startSound: String, onSound: (String) -> Unit,
+    onFelt: (String, Int, String, String) -> Unit, onBack: () -> Unit, onDone: () -> Unit,
+) {
+    var before by rememberSaveable { mutableStateOf("") }
+    var after by rememberSaveable { mutableStateOf("") }
     var sound by rememberSaveable { mutableStateOf(startSound) }
     var minutes by rememberSaveable { mutableStateOf(10) }
     var left by rememberSaveable { mutableStateOf(600) }
@@ -75,7 +80,7 @@ fun SitScreen(active: Boolean, startSound: String, onSound: (String) -> Unit, on
         Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
     ) {
-        Stamp("‹ TODAY", Green, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))
+        Stamp("‹ BACK", Green, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))
         Label("Sit", 44)
         Label("Sound", 20)
         Chips(Sounds, sound) { sound = it; onSound(it) }
@@ -87,7 +92,13 @@ fun SitScreen(active: Boolean, startSound: String, onSound: (String) -> Unit, on
                 minutes = it.toInt()
                 left = minutes * 60
                 finished = false
+                after = ""
             }
+        }
+        if (!running && !finished && left == minutes * 60) {
+            Spacer(Modifier.height(8.dp))
+            Label("How are you now?", 20)
+            Chips(Feelings, before) { before = it }
         }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Breath(running && active)
@@ -100,6 +111,16 @@ fun SitScreen(active: Boolean, startSound: String, onSound: (String) -> Unit, on
                 },
                 18, Soft,
             )
+            if (finished) {
+                Label("And now?", 20)
+                // one tap, recorded once
+                Chips(Feelings, after) {
+                    if (after.isEmpty()) {
+                        after = it
+                        onFelt(sound, minutes, before, it)
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Box(
                 Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(Green)
@@ -132,7 +153,7 @@ fun Chips(names: List<String>, picked: String, pick: (String) -> Unit) {
 
 /** Rings that grow for four seconds and shrink for six. */
 @Composable
-private fun Breath(on: Boolean) {
+fun Breath(on: Boolean) {
     val moving by rememberInfiniteTransition(label = "breath").animateFloat(
         initialValue = 0.6f,
         targetValue = 0.6f,

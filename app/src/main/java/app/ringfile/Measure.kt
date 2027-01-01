@@ -145,10 +145,13 @@ private fun Photos(store: Store, today: LocalDate) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) runCatching {
             val name = "photo-${System.currentTimeMillis()}.jpg"
-            context.contentResolver.openInputStream(uri)?.use { from ->
-                File(context.filesDir, name).outputStream().use { to -> from.copyTo(to) }
-                store.setEntries("photos", store.entries("photos") + entry(today).put("file", name))
+            // shrunk to what a screen can show, which also keeps backups small
+            val small = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                decoder.setTargetSampleSize((maxOf(info.size.width, info.size.height) / 1600).coerceAtLeast(1))
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
+            File(context.filesDir, name).outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            store.setEntries("photos", store.entries("photos") + entry(today).put("file", name))
         }
     }
 

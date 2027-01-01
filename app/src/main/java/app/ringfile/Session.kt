@@ -44,7 +44,7 @@ private const val COOL = 3
 private const val DONE = 4
 
 /** A bell and a buzz, so you notice with the phone on the floor. */
-private fun signal(context: Context) {
+fun signal(context: Context) {
     Sound("Bell").start()
     context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
 }

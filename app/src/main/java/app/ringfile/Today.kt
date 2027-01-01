@@ -47,7 +47,10 @@ import java.util.Locale
 private class Habit(val id: String, val name: String, val sub: String, val color: Color, val screen: String?)
 
 private fun habit(store: Store, id: String, d: LocalDate) = when (id) {
-    "learn" -> Habit(id, "Learn", "Your shelf · 5 min", Olive, "learn")
+    "learn" -> {
+        val book = store.books.firstOrNull { it.id == store.current && it.active } ?: store.books.firstOrNull { it.active }
+        Habit(id, "Learn", if (book == null) "Your shelf · 5 min" else "${book.title}, ${book.unit} ${book.page} · 5 min", Olive, "learn")
+    }
     "med" -> Habit(id, "Meditate", "Sit · 2 to 10 min", Green, "sit")
     "water" -> Habit(id, "Water", if (isWorkoutDay(d)) "2.3 litres on workout days" else "2 litres", Rust, null)
     "ex" -> Habit(id, "Exercise", "Noon · about ${minutesFor(blockWeek(ChronoUnit.DAYS.between(store.blockStart, d)))} min", Rust, "session")
@@ -128,8 +131,8 @@ private fun AreaCards(store: Store, today: LocalDate, first: LocalDate, open: (S
     val weekStart = first.plusDays(ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7 * 7)
     val cards = listOf(
         Triple("Body", store.bodyIds(), "body") to Clay,
-        Triple("Spirit", setOf("med"), "sit") to Sage,
-        Triple("Intellect", setOf("learn"), "learn") to Ochre,
+        Triple("Spirit", setOf("med"), "spirit") to Sage,
+        Triple("Mind", setOf("learn"), "learn") to Ochre,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cards.forEach { (card, color) ->

@@ -1,6 +1,5 @@
 package app.ringfile
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -20,14 +19,6 @@ class MainActivity : ComponentActivity() {
     private val store by lazy { Store(applicationContext) }
     private var today by mutableStateOf(dayOf(LocalDateTime.now()))
     private var active by mutableStateOf(true)
-
-    private val shelf by lazy { getSharedPreferences("books", Context.MODE_PRIVATE) }
-    private var books by mutableStateOf(emptyList<Book>())
-
-    private fun saveBooks(list: List<Book>) {
-        books = list
-        shelf.edit().putString("list", list.toJson()).apply()
-    }
 
     /** Ticks a habit off for the day it is now; never unticks. */
     private fun mark(id: String) {
@@ -65,23 +56,26 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         store.begin(today)
-        books = booksFrom(shelf.getString("list", null) ?: "[]")
         if (savedInstanceState == null) request = intent.getStringExtra("open")
         setContent {
             // saveable, so a rebuilt screen comes back to the same place
             var screen by rememberSaveable { mutableStateOf("today") }
             var quick by rememberSaveable { mutableStateOf(false) }
+            // where Sit was opened from, to go back there
+            var sitFrom by rememberSaveable { mutableStateOf("today") }
             LaunchedEffect(request) {
                 val asked = request ?: return@LaunchedEffect
                 // "today" leaves you where you are, so a running session isn't lost
                 if (asked != "today" && !(screen == "session" && asked == "short")) {
                     quick = asked == "short"
+                    sitFrom = "today"
                     screen = if (quick) "session" else asked
                 }
                 request = null
             }
             val open: (String) -> Unit = {
                 quick = false
+                if (it == "sit") sitFrom = if (screen == "spirit") "spirit" else "today"
                 screen = it
             }
             val toToday: () -> Unit = { open("today") }
@@ -92,6 +86,8 @@ class MainActivity : ComponentActivity() {
                     when (screen) {
                         "measure", "blood", "library", "history", "test" -> "body"
                         "reminders" -> "file"
+                        "intention", "debrief", "settle", "lookback" -> "spirit"
+                        "sit" -> sitFrom
                         else -> "today"
                     }
                 )
@@ -111,8 +107,20 @@ class MainActivity : ComponentActivity() {
                 "blood" -> BloodScreen(store, today, toBody)
                 "library" -> LibraryScreen(toBody)
                 "history" -> HistoryScreen(store, toBody)
-                "sit" -> SitScreen(active, store.sound, onSound = { store.sound = it }, onBack = toToday, onDone = { mark("med") })
-                "learn" -> ReadingScreen(books, ::saveBooks, onRead = { mark("learn") }, onBack = toToday)
+                "sit" -> SitScreen(
+                    active, store.sound, onSound = { store.sound = it },
+                    onFelt = { sound, minutes, before, after ->
+                        val sat = entry(today).put("sound", sound).put("min", minutes).put("before", before).put("after", after)
+                        store.setEntries("sits", store.entries("sits") + sat)
+                    },
+                    onBack = { open(sitFrom) }, onDone = { mark("med") },
+                )
+                "learn" -> MindScreen(store, today, active, onRead = { mark("learn") }, onBack = toToday)
+                "spirit" -> SpiritScreen(store, today, open, toToday)
+                "intention" -> IntentionScreen(store, today) { open("spirit") }
+                "debrief" -> DebriefScreen(store, today) { open("spirit") }
+                "settle" -> SettleScreen { open("spirit") }
+                "lookback" -> LookBackScreen(store, today) { open("spirit") }
                 "reminders" -> RemindersScreen(active) { open("file") }
                 "rings" -> RingsScreen(store, today, open)
                 "file" -> FileScreen(store, today, open)

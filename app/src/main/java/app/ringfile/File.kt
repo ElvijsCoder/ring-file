@@ -1,6 +1,5 @@
 package app.ringfile
 
-import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +41,7 @@ private fun Tab(here: String, title: String, open: (String) -> Unit, content: @C
 @Composable
 fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     val first = store.first
-    val areas = listOf(Triple("Body", store.bodyIds(), Clay), Triple("Spirit", setOf("med"), Sage), Triple("Intellect", setOf("learn"), Ochre))
+    val areas = listOf(Triple("Body", store.bodyIds(), Clay), Triple("Spirit", setOf("med"), Sage), Triple("Mind", setOf("learn"), Ochre))
     Tab("rings", "Rings", open) {
         Label("One ring for each week since ${short(first)}.", 18, Soft)
         val weeks = (ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7).toInt()
@@ -68,12 +67,12 @@ fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     }
 }
 
-private val Parts = listOf("Habits", "Training", "Books", "Body numbers", "Blood")
+private val Parts = listOf("Habits", "Training", "Books", "Body numbers", "Blood", "Notes and debriefs")
 
 private fun plain(json: String) = json.filter { it !in "{}\"" }.replace(",", ", ")
 
 /** Plain text of the parts you picked. Photos are never included. */
-private fun report(context: Context, store: Store, today: LocalDate, weeks: Int?, parts: Set<String>): String {
+private fun report(store: Store, today: LocalDate, weeks: Int?, parts: Set<String>): String {
     val from = weeks?.let { today.minusWeeks(it.toLong()) }?.let { maxOf(it, store.first) } ?: store.first
     val out = StringBuilder("Ring File, ${short(from)} to ${short(today)} ${today.year}\n")
     if ("Habits" in parts) {
@@ -95,8 +94,16 @@ private fun report(context: Context, store: Store, today: LocalDate, weeks: Int?
     }
     if ("Books" in parts) {
         out.append("\nBOOKS AND COURSES\n")
-        val json = context.getSharedPreferences("books", Context.MODE_PRIVATE).getString("list", null) ?: "[]"
-        booksFrom(json).forEach { out.append("${it.title}: ${it.unit} ${it.page} of ${it.total}\n") }
+        store.books.forEach { out.append("${it.title}: ${it.unit} ${it.page} of ${it.total}${if (it.finished.isNotEmpty()) ", finished ${it.finished}" else ""}\n") }
+    }
+    if ("Notes and debriefs" in parts) {
+        out.append("\nNOTES AND DEBRIEFS\n")
+        store.books.forEach { b ->
+            b.notes.forEach { out.append("${b.title}, ${b.unit} ${it.page}: ${it.text}\n") }
+            if (b.idea.isNotEmpty()) out.append("${b.title}, idea to keep: ${b.idea}\n")
+        }
+        (store.entries("intention") + store.entries("debriefs")).filter { it.date() >= from }.sortedBy { it.date() }
+            .forEach { out.append(plain(it.toString())).append('\n') }
     }
     if ("Body numbers" in parts) {
         out.append("\nWEIGHT AND TAPE\n")
@@ -133,9 +140,10 @@ fun FileScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
         }
         Pill("Share", Rust) {
             val weeks = when (period) { "4 weeks" -> 4; "12 weeks" -> 12; else -> null }
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report(context, store, today, weeks, on))
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report(store, today, weeks, on))
             context.startActivity(Intent.createChooser(send, "Share report"))
         }
+        BackupSection()
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
         Label("Ring File $version", 16, Soft, Modifier.padding(vertical = 16.dp))
     }

@@ -36,7 +36,7 @@ import kotlin.math.sin
 
 /**
  * The tree, from the middle out: eight weeks as solid wood, the thirteen days before this one as lines,
- * and today as the bold outer ring. Each ring has three thirds: Body, Spirit, Intellect.
+ * and today as the bold outer ring. Each ring has three thirds: Body, Spirit, Mind.
  */
 @Composable
 fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp = 264.dp) {
@@ -54,7 +54,7 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
             scaleX = breath
             scaleY = breath
         }.semantics {
-            contentDescription = "Growth rings for Body, Spirit and Intellect. Older weeks inside, today outside."
+            contentDescription = "Growth rings for Body, Spirit and Mind. Older weeks inside, today outside."
         }
     ) {
         val r = size.minDimension / 2 / 1.02f

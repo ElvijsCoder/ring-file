@@ -43,9 +43,9 @@ import java.time.ZoneId
 private class Reminder(val name: String, val about: String, val minute: Int)
 
 private val Reminders = listOf(
-    Reminder("Morning", "Meditation, if not done yet", 7 * 60),
+    Reminder("Morning", "Intention and a sit, if not done yet", 7 * 60),
     Reminder("Workout", "Mon, Wed and Fri", 12 * 60),
-    Reminder("Evening", "Only if something is still open", 21 * 60),
+    Reminder("Evening", "Debrief and anything still open", 21 * 60),
 )
 
 private fun prefs(c: Context) = c.getSharedPreferences("reminders", Context.MODE_PRIVATE)
@@ -80,10 +80,16 @@ private fun show(c: Context, i: Int) {
     val store = Store(c)
     val open = store.habits(day).filter { it !in store.done(day) }
     val names = mapOf("learn" to "Learn", "med" to "Meditate", "water" to "Water", "ex" to "Exercise")
+    val debriefed = store.entries("debriefs").any { it.date() == day }
+    val left = open.joinToString { names[it] ?: it.removePrefix("focus:") }
     val (title, text, screen) = when {
-        i == 0 && "med" in open -> Triple("Morning", "Two minutes of sitting starts the ring.", "sit")
+        i == 0 && "med" in open -> Triple("Morning", "An intention, then two minutes of sitting.", "spirit")
         i == 1 && "ex" in open -> Triple("Workout time", "About 40 minutes, or 10 on a bad day.", "session")
-        i == 2 && open.isNotEmpty() -> Triple("${open.size} left today", open.joinToString { names[it] ?: it.removePrefix("focus:") }, "today")
+        i == 2 && !debriefed -> Triple(
+            if (open.isEmpty()) "Close the day" else "${open.size} left today",
+            if (open.isEmpty()) "A two-minute debrief." else "$left · then a two-minute debrief", "debrief",
+        )
+        i == 2 && open.isNotEmpty() -> Triple("${open.size} left today", left, "today")
         else -> return
     }
     val manager = c.getSystemService(NotificationManager::class.java)

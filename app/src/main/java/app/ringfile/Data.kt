@@ -55,6 +55,24 @@ class Store(context: Context) {
         return true
     }
 
+    // mind
+    private val shelf = context.getSharedPreferences("books", Context.MODE_PRIVATE)
+    var books: List<Book>
+        get() = read { booksFrom(shelf.getString("list", null) ?: "[]") }
+        set(v) = write(shelf) { putString("list", v.toJson()) }
+    var current: Long
+        get() = read { shelf.getLong("current", 0L) }
+        set(v) = write(shelf) { putLong("current", v) }
+    var lastRecall: LocalDate?
+        get() = read { shelf.getString("recall", null)?.let(LocalDate::parse) }
+        set(v) = write(shelf) { putString("recall", v?.toString()) }
+
+    // spirit
+    private val spirit = context.getSharedPreferences("spirit", Context.MODE_PRIVATE)
+    var more: String
+        get() = read { spirit.getString("more", null) ?: "" }
+        set(v) = write(spirit) { putString("more", v) }
+
     // training
     fun target(moveId: String): Int = read { training.getInt(moveId, Moves.getValue(moveId).start) }
     fun setTarget(moveId: String, value: Int) = write(training) { putInt(moveId, value) }
@@ -81,8 +99,9 @@ class Store(context: Context) {
         get() = list(training, "log")
         set(v) = save(training, "log", v)
     /** weight, tape, photos, blood, walk: each entry has a date under "d". */
-    fun entries(key: String): List<JSONObject> = list(body, key)
-    fun setEntries(key: String, items: List<JSONObject>) = save(body, key, items)
+    fun entries(key: String): List<JSONObject> = list(prefsFor(key), key)
+    fun setEntries(key: String, items: List<JSONObject>) = save(prefsFor(key), key, items)
+    private fun prefsFor(key: String) = if (key in setOf("intention", "debriefs", "sits")) spirit else body
 
     var height: Double
         get() = read { body.getFloat("height", 0f).toDouble() }

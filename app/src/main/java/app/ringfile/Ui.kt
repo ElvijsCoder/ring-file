@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -112,7 +114,7 @@ fun Pair2(name: String, value: String, color: Color = Ink) {
 }
 
 @Composable
-fun Field(name: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), number: Boolean = false, onChange: (String) -> Unit) {
+fun Field(name: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), number: Boolean = false, lines: Int = 1, secret: Boolean = false, onChange: (String) -> Unit) {
     Column(modifier) {
         Label(name, 17, Soft)
         BasicTextField(
@@ -120,7 +122,9 @@ fun Field(name: String, value: String, modifier: Modifier = Modifier.fillMaxWidt
             Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp).border(1.dp, Hair).padding(12.dp)
                 .semantics { contentDescription = name },
             textStyle = TextStyle(color = Ink, fontFamily = Serif, fontSize = 22.sp),
-            singleLine = true,
+            singleLine = lines == 1,
+            minLines = lines,
+            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default,
         )
     }
