@@ -8,11 +8,22 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import java.time.LocalDateTime
 
 class MainActivity : ComponentActivity() {
@@ -58,7 +69,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         store.begin(today)
         if (savedInstanceState == null) request = intent.getStringExtra("open")
+        // only on a fresh start, and not when a reminder or the widget asked for a page
+        val fresh = savedInstanceState == null && request == null && !motionOff(this)
         setContent {
+            var opening by rememberSaveable { mutableStateOf(fresh) }
             // saveable, so a rebuilt screen comes back to the same place
             var screen by rememberSaveable { mutableStateOf("today") }
             var quick by rememberSaveable { mutableStateOf(false) }
@@ -97,43 +111,56 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
-            when (screen) {
-                "body" -> BodyScreen(
-                    store, today, open,
-                    startShort = {
-                        quick = true
-                        screen = "session"
+            if (opening) Opening { opening = false }
+            else Box(Modifier.fillMaxSize().background(Paper)) {
+                AnimatedContent(
+                    targetState = screen,
+                    transitionSpec = {
+                        val way = pageMove(initialState, targetState)
+                        (slideInHorizontally(tween(320)) { way * it / 5 } + fadeIn(tween(240, delayMillis = 60))) togetherWith
+                            (slideOutHorizontally(tween(320)) { -way * it / 5 } + fadeOut(tween(140)))
                     },
-                    onBack = toToday,
-                )
-                "session" -> SessionScreen(store, active, quick, today, onTest = { open("test") }, onBack = toToday, onDone = { mark("ex") })
-                "test" -> TestScreen(store, active, toBody)
-                "measure" -> MeasureScreen(store, today, toBody)
-                "blood" -> BloodScreen(store, today, toBody)
-                "library" -> LibraryScreen(toBody)
-                "history" -> HistoryScreen(store, toBody)
-                "sit" -> SitScreen(
-                    active, store.sound, onSound = { store.sound = it },
-                    onFelt = { sound, minutes, before, after ->
-                        val sat = entry(today).put("sound", sound).put("min", minutes).put("before", before).put("after", after)
-                        store.setEntries("sits", store.entries("sits") + sat)
-                    },
-                    onBack = { open(sitFrom) }, onDone = { mark("med") },
-                )
-                "learn" -> MindScreen(store, today, active, onRead = { mark("learn") }, onBack = toToday)
-                "spirit" -> SpiritScreen(store, today, open, toToday)
-                "intention" -> IntentionScreen(store, today) { open("spirit") }
-                "debrief" -> DebriefScreen(store, today) { open("spirit") }
-                "settle" -> SettleScreen { open("spirit") }
-                "lookback" -> LookBackScreen(store, today) { open("spirit") }
-                "reminders" -> RemindersScreen(active) { open("file") }
-                "rings" -> RingsScreen(store, today, open)
-                "file" -> FileScreen(store, today, open)
-                "habits" -> HabitsScreen(store, today) { open("file") }
-                else -> if (screen.startsWith("timer:")) {
-                    val id = screen.removePrefix("timer:")
-                    TimerScreen(store, id, active, onDone = { mark(id) }, onBack = toToday)
-                } else TodayScreen(store, today, open)
+                    label = "page",
+                ) { page ->
+                    when (page) {
+                        "body" -> BodyScreen(
+                            store, today, open,
+                            startShort = {
+                                quick = true
+                                screen = "session"
+                            },
+                            onBack = toToday,
+                        )
+                        "session" -> SessionScreen(store, active, quick, today, onTest = { open("test") }, onBack = toToday, onDone = { mark("ex") })
+                        "test" -> TestScreen(store, active, toBody)
+                        "measure" -> MeasureScreen(store, today, toBody)
+                        "blood" -> BloodScreen(store, today, toBody)
+                        "library" -> LibraryScreen(toBody)
+                        "history" -> HistoryScreen(store, toBody)
+                        "sit" -> SitScreen(
+                            active, store.sound, onSound = { store.sound = it },
+                            onFelt = { sound, minutes, before, after ->
+                                val sat = entry(today).put("sound", sound).put("min", minutes).put("before", before).put("after", after)
+                                store.setEntries("sits", store.entries("sits") + sat)
+                            },
+                            onBack = { open(sitFrom) }, onDone = { mark("med") },
+                        )
+                        "learn" -> MindScreen(store, today, active, onRead = { mark("learn") }, onBack = toToday)
+                        "spirit" -> SpiritScreen(store, today, open, toToday)
+                        "intention" -> IntentionScreen(store, today) { open("spirit") }
+                        "debrief" -> DebriefScreen(store, today) { open("spirit") }
+                        "settle" -> SettleScreen { open("spirit") }
+                        "lookback" -> LookBackScreen(store, today) { open("spirit") }
+                        "reminders" -> RemindersScreen(active) { open("file") }
+                        "rings" -> RingsScreen(store, today, open)
+                        "file" -> FileScreen(store, today, open)
+                        "habits" -> HabitsScreen(store, today) { open("file") }
+                        else -> if (page.startsWith("timer:")) {
+                            val id = page.removePrefix("timer:")
+                            TimerScreen(store, id, active, onDone = { mark(id) }, onBack = toToday)
+                        } else TodayScreen(store, today, open)
+                    }
+                }
             }
         }
     }

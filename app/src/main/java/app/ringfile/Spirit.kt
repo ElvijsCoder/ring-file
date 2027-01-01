@@ -36,11 +36,11 @@ fun SpiritScreen(store: Store, today: LocalDate, open: (String) -> Unit, onBack:
         Pill("Sit", Green) { open("sit") }
         Spacer(Modifier.height(8.dp))
         val intention = store.entries("intention").lastOrNull()
-        Entry("Intention", if (intention != null) intention.text("want") else "Morning or weekly · 3 min") { open("intention") }
+        Entry("Intention", if (intention != null) intention.text("want") else "Morning or weekly · 3 min", Modifier.rise(1)) { open("intention") }
         val closed = store.entries("debriefs").any { it.date() == today }
-        Entry("Debrief", if (closed) "Today is closed" else "Evening · 2 min") { open("debrief") }
-        Entry("Settle", "When things are loud") { open("settle") }
-        Entry("Look back", "The week's good and hard, side by side") { open("lookback") }
+        Entry("Debrief", if (closed) "Today is closed" else "Evening · 2 min", Modifier.rise(2)) { open("debrief") }
+        Entry("Settle", "When things are loud", Modifier.rise(3)) { open("settle") }
+        Entry("Look back", "The week's good and hard, side by side", Modifier.rise(4)) { open("lookback") }
         Spacer(Modifier.height(16.dp))
         Label("Self-care, not therapy. If it stays heavy for days, talk to someone you trust or a doctor.", 16, Soft, italic = true)
     }

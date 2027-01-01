@@ -1,5 +1,6 @@
 package app.ringfile
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -18,11 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,12 +128,14 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
             Spacer(Modifier.height(14.dp))
             AreaCards(store, today, first, open)
             Spacer(Modifier.height(10.dp))
-            ids.forEach { id ->
+            ids.forEachIndexed { i, id ->
                 val h = habit(store, id, day)
                 val screen = h.screen
                 // on yesterday a tap just ticks; today it takes you to the place
                 val tap: () -> Unit = if (back || screen == null) ({ tick(id) }) else ({ open(screen) })
-                HabitRow(h, id in ticked, if (back || screen == null) h.sub else "${h.sub} · hold to tick", tap, { tick(id) })
+                Column(Modifier.rise(i + 3)) {
+                    HabitRow(h, id in ticked, if (back || screen == null) h.sub else "${h.sub} · hold to tick", tap, { tick(id) })
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -147,12 +152,13 @@ private fun AreaCards(store: Store, today: LocalDate, first: LocalDate, open: (S
         Triple("Mind", store.area("Mind"), "learn") to Ochre,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        cards.forEach { (card, color) ->
+        cards.forEachIndexed { i, (card, color) ->
             val (name, habits, screen) = card
             val days = areaDays(weekStart, habits, store::done)
             val shape = RoundedCornerShape(16.dp)
             Column(
-                Modifier.weight(1f).border(1.dp, color, shape).clickable { open(screen) }.padding(vertical = 10.dp),
+                Modifier.weight(1f).rise(i).background(color.copy(alpha = days * 0.028f), shape).border(1.dp, color, shape)
+                    .clickable { open(screen) }.padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Label("$name ›", 20, bold = true)
@@ -192,7 +198,15 @@ fun BottomBar(here: String, open: (String) -> Unit) {
     HorizontalDivider(color = Hair)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         listOf("today" to "TODAY", "rings" to "RINGS", "file" to "FILE").forEach { (screen, name) ->
-            Stamp(name, if (screen == here) Rust else Soft, Modifier.clickable { open(screen) }.padding(horizontal = 20.dp, vertical = 16.dp))
+            Column(
+                Modifier.clickable { open(screen) }.padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Stamp(name, if (screen == here) Rust else Soft)
+                val line = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { line.animateTo(1f, tween(350)) }
+                Spacer(Modifier.height(3.dp).width(if (screen == here) (28f * line.value).dp else 0.dp).background(Rust))
+            }
         }
     }
 }

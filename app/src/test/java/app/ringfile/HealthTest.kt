@@ -46,4 +46,14 @@ class HealthTest {
         assertTrue(shortTitle("Allen Carr's Easy Way to Quit Smoking Without Willpower - Includes").length <= 31)
         assertEquals(440, kcal(10_000, 80.0))
     }
+
+    @Test fun pagesMoveTheRightWay() {
+        assertEquals(1, pageMove("today", "body"))
+        assertEquals(1, pageMove("body", "measure"))
+        assertEquals(-1, pageMove("intention", "spirit"))
+        assertEquals(-1, pageMove("timer:my:1", "today"))
+        assertEquals(1, pageMove("today", "file"))
+        assertEquals(-1, pageMove("file", "rings"))
+        assertEquals(0, pageMove("today", "today"))
+    }
 }

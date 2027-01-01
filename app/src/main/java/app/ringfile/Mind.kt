@@ -1,6 +1,8 @@
 package app.ringfile
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -176,8 +178,12 @@ private fun Current(store: Store, today: LocalDate, book: Book, show: (String) -
     Label(book.title, 27, bold = true)
     if (book.by.isNotEmpty()) Label(book.by, 19, Soft, italic = true)
     Label("${book.unit.replaceFirstChar { it.uppercase() }} ${book.page}" + if (book.total > 0) " of ${book.total}" else "", 19, Soft)
+    val filled = remember(book.id) { Animatable(0f) }
+    LaunchedEffect(book.id, book.page, book.total) {
+        if (book.total > 0) filled.animateTo(book.page.toFloat() / book.total, tween(800))
+    }
     if (book.total > 0) LinearProgressIndicator(
-        progress = { book.page.toFloat() / book.total },
+        progress = { filled.value },
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         color = Olive, trackColor = Hair,
         gapSize = 0.dp, drawStopIndicator = {},

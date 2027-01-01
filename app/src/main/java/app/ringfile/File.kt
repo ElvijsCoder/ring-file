@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,8 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,11 +56,13 @@ fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
             val start = first.plusDays(7L * w)
             val counts = areas.map { areaDays(start, it.second, store::done) }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val sweep = remember(w) { Animatable(0f) }
+                LaunchedEffect(w) { sweep.animateTo(1f, tween(700, delayMillis = minOf(weeks - w, 8) * 90)) }
                 Canvas(Modifier.size(64.dp)) {
                     areas.forEachIndexed { n, area ->
                         val from = -90f + n * 120f + 4f
                         ring(size.minDimension * 0.4f, w, from, 112f, area.third.copy(alpha = 0.18f), 9.dp.toPx())
-                        if (counts[n] > 0) ring(size.minDimension * 0.4f, w, from, 112f * counts[n] / 7f, area.third, 9.dp.toPx())
+                        if (counts[n] > 0) ring(size.minDimension * 0.4f, w, from, 112f * counts[n] / 7f * sweep.value, area.third, 9.dp.toPx())
                     }
                 }
                 Column(Modifier.padding(start = 16.dp)) {
@@ -139,7 +147,9 @@ fun FileScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
 
         Section("SHARE A REPORT")
         Label("Nothing is sent unless you press Share.", 18, Soft)
+        Spacer(Modifier.height(8.dp))
         Chips(listOf("4 weeks", "12 weeks", "All"), period) { period = it }
+        Spacer(Modifier.height(8.dp))
         val on = picked.split("|").filter { it.isNotEmpty() }.toSet()
         Parts.forEach { part ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

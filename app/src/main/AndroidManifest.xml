@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.health.READ_HYDRATION" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
 
-    <application android:label="Ring File" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <application android:label="Ring File" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@style/Theme.RingFile">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop">

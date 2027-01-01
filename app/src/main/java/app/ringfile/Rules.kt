@@ -116,3 +116,24 @@ fun shortTitle(title: String): String {
     val main = title.substringBefore(" - ").substringBefore(":").trim()
     return if (main.length <= 32) main else main.take(30).trim() + "…"
 }
+
+// Moving between pages
+
+private val Tabs = listOf("today", "rings", "file")
+
+/** How far in a page sits: tabs, then the areas and settings, then what opens from those. */
+private fun depth(page: String) = when {
+    page in Tabs -> 0
+    page in listOf("body", "spirit", "learn", "habits", "reminders") -> 1
+    else -> 2
+}
+
+/** 1 when going further in (or to a tab on the right), -1 when coming back, 0 for neither. */
+fun pageMove(from: String, to: String): Int {
+    val deeper = depth(to).compareTo(depth(from))
+    return when {
+        deeper != 0 -> deeper
+        depth(to) == 0 -> Tabs.indexOf(to).compareTo(Tabs.indexOf(from))
+        else -> 0
+    }
+}

@@ -1,6 +1,8 @@
 package app.ringfile
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -62,6 +67,14 @@ fun BodyScreen(store: Store, today: LocalDate, open: (String) -> Unit, startShor
         val steps = store.steps(today)
         val goal = store.goal
         Label("$steps of $goal steps", 27, if (steps >= goal) Green else Ink, bold = true)
+        val walked = remember { Animatable(0f) }
+        LaunchedEffect(steps, goal) { walked.animateTo((steps.toFloat() / goal).coerceAtMost(1f), tween(900)) }
+        LinearProgressIndicator(
+            progress = { walked.value },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+            color = if (steps >= goal) Green else Clay, trackColor = Hair,
+            gapSize = 0.dp, drawStopIndicator = {},
+        )
         val kg = store.entries("weight").maxByOrNull { it.date() }?.getDouble("v")
         val about = listOfNotNull(
             kg?.let { "${kcal(steps, it)} kcal" },
@@ -82,6 +95,7 @@ fun BodyScreen(store: Store, today: LocalDate, open: (String) -> Unit, startShor
         if (nights.size > 1) Label("7-day average: ${hours(nights.average().toInt())}", 17, Soft)
         if (!healthAllowed(LocalContext.current)) TextLink("Connect Health Connect in File ›", Green) { open("file") }
         val walks = store.entries("walk")
+        Spacer(Modifier.height(10.dp))
         Label("Walked without your phone or watch?", 17, Soft)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             listOf(10, 30).forEach { minutes ->

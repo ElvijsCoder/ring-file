@@ -12,7 +12,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = build
-        versionName = "1.0.$build"
+        versionName = "1.1.$build"
     }
     signingConfigs {
         create("release") {
@@ -31,6 +31,7 @@ kotlin { jvmToolchain(17) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.09.00"))
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.activity:activity-compose:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }

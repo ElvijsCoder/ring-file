@@ -1,6 +1,12 @@
 package app.ringfile
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
@@ -43,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,8 +77,15 @@ fun Page(title: String, back: String, onBack: () -> Unit, content: @Composable C
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
+    val press = remember { MutableInteractionSource() }
+    val down by press.collectIsPressedAsState()
+    val squeeze by animateFloatAsState(if (down) 0.96f else 1f, tween(120), label = "press")
+    val fill by animateColorAsState(color, tween(220), label = "fill")
     Box(
-        modifier.padding(vertical = 5.dp).height(56.dp).clip(shape).background(color).clickable(onClick = onClick),
+        modifier.padding(vertical = 5.dp).graphicsLayer {
+            scaleX = squeeze
+            scaleY = squeeze
+        }.height(56.dp).clip(shape).background(fill).clickable(press, LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Label(text, 22, Paper, bold = true) }
 }
@@ -83,16 +97,16 @@ fun TextLink(text: String, color: Color, onClick: () -> Unit) =
 /** A small heading above a group. */
 @Composable
 fun Section(name: String) {
-    Box(Modifier.height(18.dp))
+    Box(Modifier.height(24.dp))
     Stamp(name, Rust)
     HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = Hair)
 }
 
 /** A row that opens something. */
 @Composable
-fun Entry(name: String, about: String, onClick: () -> Unit) {
+fun Entry(name: String, about: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
