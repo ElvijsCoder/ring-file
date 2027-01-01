@@ -9,7 +9,7 @@ class MovesTest {
     @Test fun everyPlannedAndEasierMoveExists() {
         for (day in DayOfWeek.values()) for (short in listOf(true, false))
             plan(day, 0, short).forEach { assertTrue(it.move in Moves) }
-        Moves.values().forEach { m -> m.easier?.let { assertTrue(it in Moves) } }
+        Moves.values.forEach { m -> m.easier?.let { assertTrue(it in Moves) } }
     }
 
     @Test fun pairsTakeTurns() {
