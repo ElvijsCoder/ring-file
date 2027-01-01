@@ -79,6 +79,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private val shelf by lazy { getSharedPreferences("books", Context.MODE_PRIVATE) }
+    private var books by mutableStateOf(emptyList<Book>())
+
+    private fun saveBooks(list: List<Book>) {
+        books = list
+        shelf.edit().putString("list", list.toJson()).apply()
+    }
+
     override fun onStart() {
         super.onStart()
         active = true
@@ -105,6 +113,7 @@ class MainActivity : ComponentActivity() {
         // dark icons on the light paper
         val bars = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        books = booksFrom(shelf.getString("list", null) ?: "[]")
         setContent {
             // saveable, so a rebuilt screen comes back to the same place
             var screen by rememberSaveable { mutableStateOf("today") }
@@ -120,6 +129,9 @@ class MainActivity : ComponentActivity() {
             } else if (screen == "session") {
                 val week = (ChronoUnit.DAYS.between(start(), today) / 7).toInt().coerceAtLeast(0)
                 SessionScreen(active, today.dayOfWeek, week, training, onBack = { screen = "today" }, onDone = { mark("ex") })
+            } else if (screen == "learn") {
+                BackHandler { screen = "today" }
+                ReadingScreen(books, ::saveBooks, onRead = { mark("learn") }, onBack = { screen = "today" })
             } else {
                 Today { screen = it }
             }
@@ -133,7 +145,7 @@ class MainActivity : ComponentActivity() {
         val first = start()
         val dayNumber = ChronoUnit.DAYS.between(first, day).toInt().coerceAtLeast(0) + 1
         val habits = listOfNotNull(
-            Habit("learn", "Learn", "Read, 5 min", Olive),
+            Habit("learn", "Learn", "Tap for your shelf · hold to tick", Olive),
             Habit("med", "Meditate", "Tap to sit · hold to tick", Green),
             Habit("water", "Water", "2 litres" + if (isWorkoutDay(day)) " · 2.3 on workout days" else "", Rust),
             if (isWorkoutDay(day)) Habit("ex", "Exercise", "Tap to train · hold to tick", Rust) else null,
@@ -159,6 +171,7 @@ class MainActivity : ComponentActivity() {
                 val tap: () -> Unit = when (h.id) {
                     "med" -> ({ open("sit") })
                     "ex" -> ({ open("session") })
+                    "learn" -> ({ open("learn") })
                     else -> ({ toggle(h.id) })
                 }
                 HabitRow(h, h.id in ticked, tap) { toggle(h.id) }

@@ -13,3 +13,9 @@ fun isWorkoutDay(d: LocalDate) =
 /** Days out of 7, from weekStart, on which any of the area's habits was done. */
 fun areaDays(weekStart: LocalDate, habits: Set<String>, done: (LocalDate) -> Set<String>): Int =
     (0L..6L).count { i -> done(weekStart.plusDays(i)).any { it in habits } }
+
+/** The page typed in, kept inside the book. Anything that isn't a number changes nothing. */
+fun newPage(typed: String, now: Int, total: Int): Int {
+    val page = typed.trim().toIntOrNull() ?: return now
+    return page.coerceIn(0, if (total > 0) total else 100_000)
+}

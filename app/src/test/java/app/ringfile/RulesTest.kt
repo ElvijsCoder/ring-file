@@ -11,6 +11,12 @@ class RulesTest {
         assertEquals(LocalDate.of(2027, 1, 2), dayOf(LocalDateTime.of(2027, 1, 2, 4, 0)))
     }
 
+    @Test fun typedPageStaysInsideTheBook() {
+        assertEquals(40, newPage("40", 10, 300))
+        assertEquals(300, newPage("999", 10, 300))
+        assertEquals(10, newPage("abc", 10, 300))
+    }
+
     @Test fun twoHabitsOnOneDayCountOnce() {
         val start = LocalDate.of(2027, 1, 1)
         val log = mapOf(start to setOf("water", "ex"), start.plusDays(7) to setOf("water"))

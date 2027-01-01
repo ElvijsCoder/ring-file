@@ -146,9 +146,9 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
                     Line(shown.name, "${training.target(shown.id)} ${shown.unit.suffix}")
                 }
                 Spacer(Modifier.height(20.dp))
-                Button("Start · about ${if (week >= 4) 50 else 40} min", Rust) { phase = WARM }
+                Pill("Start · about ${if (week >= 4) 50 else 40} min", Rust) { phase = WARM }
                 Spacer(Modifier.height(12.dp))
-                Button("Bad day? 10 minutes", Soft) {
+                Pill("Bad day? 10 minutes", Soft) {
                     short = true
                     phase = WARM
                 }
@@ -183,36 +183,36 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
                     when {
                         asking -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf(Feel.EASY to "Easy", Feel.RIGHT to "Right", Feel.HARD to "Hard").forEach { (feel, name) ->
-                                Button(name, Rust, Modifier.weight(1f)) {
+                                Pill(name, Rust, Modifier.weight(1f)) {
                                     feels += "${move.id}:${feel.name};"
                                     asking = false
                                     advance()
                                 }
                             }
                         }
-                        rest > 0 -> Button("Skip rest", Soft) { rest = 0 }
+                        rest > 0 -> Pill("Skip rest", Soft) { rest = 0 }
                         else -> {
                             if (move.timed && hold == 0) {
-                                Button("Start the timer", Soft) { hold = target }
+                                Pill("Start the timer", Soft) { hold = target }
                                 Spacer(Modifier.height(10.dp))
                             }
-                            Button("Set done", Rust) { setDone() }
+                            Pill("Set done", Rust) { setDone() }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        if (i > 0 && !asking) Link("Undo set", Soft) {
+                        if (i > 0 && !asking) TextLink("Undo set", Soft) {
                             i--
                             rest = 0
                             hold = 0
                             val back = steps[i]
                             if (back.set == back.sets) feels = feels.split(";").filter { it.isNotEmpty() }.dropLast(1).joinToString("") { "$it;" }
                         }
-                        if (move.easier != null) Link("This hurts", Rust) {
+                        if (move.easier != null) TextLink("This hurts", Rust) {
                             training.saveHurt(move.id)
                             hurt = "$hurt,${move.id}"
                             hold = 0
                         }
-                        if (move.id != planned.id) Link("Undo swap", Soft) {
+                        if (move.id != planned.id) TextLink("Undo swap", Soft) {
                             training.removeHurt(planned.id)
                             hurt = hurt.split(",").filter { it != planned.id }.joinToString(",")
                             hold = 0
@@ -235,7 +235,7 @@ fun SessionScreen(active: Boolean, day: DayOfWeek, week: Int, training: Training
                 Spacer(Modifier.height(16.dp))
                 Label("Drink a glass of water now.", 20)
                 Spacer(Modifier.height(16.dp))
-                Button("Done", Rust, onClick = onBack)
+                Pill("Done", Rust, onClick = onBack)
             }
         }
     }
@@ -272,7 +272,7 @@ private fun Timed(title: String, items: List<Pair<String, String>>, active: Bool
             Label("0:%02d".format(left), 72, bold = true)
             Spacer(Modifier.height(32.dp))
         }
-        Button("Next", Rust, onClick = next)
+        Pill("Next", Rust, onClick = next)
     }
 }
 
@@ -285,7 +285,7 @@ private fun Line(name: String, value: String) {
 }
 
 @Composable
-private fun Button(text: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
+fun Pill(text: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Box(
         modifier.height(56.dp).clip(shape).background(color).border(1.dp, color, shape).clickable(onClick = onClick),
@@ -294,5 +294,5 @@ private fun Button(text: String, color: androidx.compose.ui.graphics.Color, modi
 }
 
 @Composable
-private fun Link(text: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) =
+fun TextLink(text: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) =
     Label(text, 19, color, Modifier.clickable(onClick = onClick).padding(vertical = 14.dp))

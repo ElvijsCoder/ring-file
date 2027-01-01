@@ -117,7 +117,7 @@ fun SitScreen(active: Boolean, startSound: String, onSound: (String) -> Unit, on
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(names: List<String>, picked: String, pick: (String) -> Unit) {
+fun Chips(names: List<String>, picked: String, pick: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name ->
             val on = name == picked
