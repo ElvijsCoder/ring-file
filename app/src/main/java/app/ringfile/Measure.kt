@@ -51,7 +51,7 @@ fun MeasureScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
             Pair2("Latest, ${short(points.last().first)}", "${clean(points.last().second)} kg")
             if (points.size > 1) {
                 Pair2("Since ${short(points.first().first)}", "%+.1f kg".format(points.last().second - points.first().second))
-                Line(points.map { it.second })
+                Line(points.map { it.second }, "Weight")
             }
         }
         Label("Sunday mornings are best.", 16, Soft, italic = true)
@@ -82,6 +82,11 @@ fun MeasureScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
             val now = taken.lastOrNull { it.has(key) }?.getDouble(key)
             val start = taken.firstOrNull { it.has(key) }?.getDouble(key)
             if (now != null && start != null) Pair2(name, "${clean(now)} cm" + if (now != start) "  (%+.1f)".format(now - start) else "")
+        }
+        val waists = taken.filter { it.has("waist") }.map { it.getDouble("waist") }
+        if (waists.size > 1) {
+            Label("Waist", 17, Soft)
+            Line(waists, "Waist")
         }
         val waist = taken.lastOrNull { it.has("waist") }?.getDouble("waist")
         val ratio = waist?.let { waistToHeight(it, store.height) }
@@ -117,10 +122,10 @@ fun MeasureScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
 
 /** A plain line of the values, oldest to newest. */
 @Composable
-private fun Line(values: List<Double>) {
+fun Line(values: List<Double>, what: String) {
     val low = values.min()
     val span = (values.max() - low).coerceAtLeast(1.0)
-    Canvas(Modifier.fillMaxWidth().height(90.dp).padding(vertical = 8.dp).semantics { contentDescription = "Weight over time" }) {
+    Canvas(Modifier.fillMaxWidth().height(90.dp).padding(vertical = 8.dp).semantics { contentDescription = "$what over time" }) {
         val points = values.mapIndexed { i, v ->
             Offset(size.width * i / (values.size - 1), size.height - (size.height * ((v - low) / span)).toFloat())
         }

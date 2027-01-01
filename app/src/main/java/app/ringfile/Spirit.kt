@@ -140,6 +140,19 @@ fun LookBackScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
                 lines.forEach { Label("${short(it.date())} · ${it.text(key)}", 20) }
             }
         }
+        Section("WHAT GOT IN THE WAY THIS WEEK?")
+        val all = store.entries("obstacles")
+        val thisWeek = all.filter { it.date() > today.minusDays(7) }
+        thisWeek.lastOrNull()?.let { Label(it.getString("text"), 20) }
+        var obstacle by rememberSaveable { mutableStateOf("") }
+        Field("One honest line", obstacle, lines = 2) { obstacle = it }
+        Pill("Note it", Green) {
+            if (obstacle.isNotBlank()) {
+                // one a week; a second one replaces it
+                store.setEntries("obstacles", all - thisWeek.toSet() + entry(today).put("text", obstacle.trim()))
+                obstacle = ""
+            }
+        }
         Section("WHAT DO YOU WANT MORE OF?")
         Field("In your words", more, lines = 3) {
             more = it

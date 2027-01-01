@@ -91,15 +91,23 @@ private fun key(password: CharArray, salt: ByteArray) = SecretKeySpec(
     SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password, salt, 310_000, 256)).encoded, "AES",
 )
 
-private fun cipher(mode: Int, password: CharArray, salt: ByteArray, iv: ByteArray) =
-    Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, key(password, salt), GCMParameterSpec(128, iv)) }
+private fun cipher(mode: Int, key: SecretKeySpec, iv: ByteArray) =
+    Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, key, GCMParameterSpec(128, iv)) }
 
-fun seal(password: String, backup: Backup): ByteArray {
-    val random = SecureRandom()
-    val salt = ByteArray(16).also(random::nextBytes)
-    val iv = ByteArray(12).also(random::nextBytes)
-    return Magic + salt + iv + cipher(Cipher.ENCRYPT_MODE, password.toCharArray(), salt, iv).doFinal(pack(backup))
+/** What is needed to lock a backup later without keeping the password. */
+class Locker(val salt: ByteArray, val key: ByteArray)
+
+fun locker(password: String): Locker {
+    val salt = ByteArray(16).also(SecureRandom()::nextBytes)
+    return Locker(salt, key(password.toCharArray(), salt).encoded)
 }
+
+fun seal(locker: Locker, backup: Backup): ByteArray {
+    val iv = ByteArray(12).also(SecureRandom()::nextBytes)
+    return Magic + locker.salt + iv + cipher(Cipher.ENCRYPT_MODE, SecretKeySpec(locker.key, "AES"), iv).doFinal(pack(backup))
+}
+
+fun seal(password: String, backup: Backup) = seal(locker(password), backup)
 
 /** Null for a wrong password, a damaged file or something that isn't a backup. */
 fun unseal(password: String, data: ByteArray): Backup? = runCatching {
@@ -107,5 +115,5 @@ fun unseal(password: String, data: ByteArray): Backup? = runCatching {
     require(data.size > head + 28 && data.copyOfRange(0, head).contentEquals(Magic))
     val salt = data.copyOfRange(head, head + 16)
     val iv = data.copyOfRange(head + 16, head + 28)
-    unpack(cipher(Cipher.DECRYPT_MODE, password.toCharArray(), salt, iv).doFinal(data.copyOfRange(head + 28, data.size)))
+    unpack(cipher(Cipher.DECRYPT_MODE, key(password.toCharArray(), salt), iv).doFinal(data.copyOfRange(head + 28, data.size)))
 }.getOrNull()

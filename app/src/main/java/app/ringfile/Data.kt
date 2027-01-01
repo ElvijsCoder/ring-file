@@ -48,6 +48,25 @@ class Store(context: Context) {
     var sound: String
         get() = read { days.getString("sound", null) ?: "Rain" }
         set(v) = write(days) { putString("sound", v) }
+    /** The day the weigh-in pop-up was last answered. */
+    var asked: String
+        get() = read { days.getString("asked", null) ?: "" }
+        set(v) = write(days) { putString("asked", v) }
+
+    // sick or travel: nothing counts and nothing is missed
+    val away: List<Pair<LocalDate, LocalDate?>>
+        get() = read { days.getString("away", null) ?: "" }.split(";").filter { it.isNotEmpty() }.map {
+            val (from, to) = it.split("/")
+            LocalDate.parse(from) to to.takeIf { end -> end.isNotEmpty() }?.let(LocalDate::parse)
+        }
+    val awaySince: LocalDate? get() = away.lastOrNull()?.takeIf { it.second == null }?.first
+    fun setAway(on: Boolean, today: LocalDate) {
+        val since = awaySince
+        if (on == (since != null)) return
+        val list = if (on) away + (today to null) else away.dropLast(1) + (since!! to today)
+        if (since != null) blockStart = blockAfterPause(blockStart, since, today)
+        write(days) { putString("away", list.joinToString(";") { "${it.first}/${it.second ?: ""}" }) }
+    }
     /** True the first time it is asked on a given day, for the tree's growth. */
     fun firstLookToday(today: LocalDate): Boolean {
         if (days.getString("grown", null) == today.toString()) return false
@@ -92,6 +111,10 @@ class Store(context: Context) {
         putString("goalSet", on.toString())
     }
 
+    var waterBase: Double
+        get() = read { health.getFloat("waterBase", 2f).toDouble() }
+        set(v) = write(health) { putFloat("waterBase", v.toFloat()) }
+
     // your own habits
     private val own = context.getSharedPreferences("mine", Context.MODE_PRIVATE)
     val mine: List<MyHabit>
@@ -119,6 +142,9 @@ class Store(context: Context) {
             if (on) h.pauses + (today to null) else h.pauses.map { it.first to (it.second ?: today) },
         )
     })
+    /** "After X, I do it" for the built-in habits. */
+    fun after(id: String): String = read { own.getString("after:$id", null) ?: "" }
+    fun setAfter(id: String, cue: String) = write(own) { putString("after:$id", cue) }
     fun name(id: String): String = when (id) {
         "learn" -> "Learn"
         "med" -> "Meditate"
@@ -156,7 +182,7 @@ class Store(context: Context) {
     fun entries(key: String): List<JSONObject> = list(prefsFor(key), key)
     fun setEntries(key: String, items: List<JSONObject>) = save(prefsFor(key), key, items)
     private fun prefsFor(key: String) = when (key) {
-        "intention", "debriefs", "sits" -> spirit
+        "intention", "debriefs", "sits", "obstacles" -> spirit
         "steps", "water", "sleep" -> health
         "mine" -> own
         else -> body
@@ -173,7 +199,7 @@ class Store(context: Context) {
 
     // what counts for each day and area
     fun habits(d: LocalDate): List<String> =
-        listOfNotNull("learn", "med", "water", "ex".takeIf { isWorkoutDay(d) }) + focus.sorted().map { "focus:$it" } +
+        if (isAway(away, d)) emptyList() else listOfNotNull("learn", "med", "water", "ex".takeIf { isWorkoutDay(d) }) + focus.sorted().map { "focus:$it" } +
             mine.filter { it.on(d) }.map { it.id }
     /** Every habit that counts towards an area, paused ones too, so past days keep their rings. */
     fun area(name: String): Set<String> = when (name) {

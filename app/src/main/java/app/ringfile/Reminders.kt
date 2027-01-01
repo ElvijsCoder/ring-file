@@ -78,7 +78,9 @@ fun openApp(c: Context, code: Int, screen: String) = PendingIntent.getActivity(
 private fun show(c: Context, i: Int) {
     val day = dayOf(LocalDateTime.now())
     val store = Store(c)
-    val open = store.habits(day).filter { it !in store.done(day) }
+    if (store.awaySince != null) return
+    val skipped = prefs(c).getString("skip", null) == day.toString()
+    val open = store.habits(day).filter { it !in store.done(day) && !(it == "ex" && skipped) }
     val debriefed = store.entries("debriefs").any { it.date() == day }
     val left = open.joinToString { store.name(it) }
     val (title, text, screen) = when {
@@ -99,7 +101,14 @@ private fun show(c: Context, i: Int) {
         .setContentText(text)
         .setContentIntent(openApp(c, i, screen))
         .setAutoCancel(true)
-    if (i == 1) note.addAction(Notification.Action.Builder(null, "10-min version", openApp(c, 10, "short")).build())
+    if (i == 1) {
+        note.addAction(Notification.Action.Builder(null, "10-min version", openApp(c, 10, "short")).build())
+        val skip = PendingIntent.getBroadcast(
+            c, 11, Intent(c, ReminderReceiver::class.java).putExtra("skip", true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        note.addAction(Notification.Action.Builder(null, "Not today", skip).build())
+    }
     manager.notify(i, note.build())
 }
 
@@ -108,6 +117,11 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val which = intent.getIntExtra("which", -1)
         if (which >= 0) show(context, which)
+        // no more nudging about the workout today; the ring still shows what happened
+        if (intent.getBooleanExtra("skip", false)) {
+            prefs(context).edit().putString("skip", dayOf(LocalDateTime.now()).toString()).apply()
+            context.getSystemService(NotificationManager::class.java).cancel(1)
+        }
         scheduleReminders(context)
         drawWidgets(context)
     }

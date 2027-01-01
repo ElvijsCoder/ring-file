@@ -99,7 +99,7 @@ fun settle(store: Store, today: LocalDate) {
     val water = store.amounts("water")
     var day = maxOf(store.first, today.minusDays(13))
     while (day <= today) {
-        if ((water[day] ?: 0.0) >= waterGoal(day) - 0.001) store.mark(day, "water")
+        if ((water[day] ?: 0.0) >= waterGoal(day, store.waterBase) - 0.001) store.mark(day, "water")
         store.mine.filter { it.tick == "steps" && it.on(day) && it.amount > 0 && (steps[day] ?: 0) >= it.amount }
             .forEach { store.mark(day, it.id) }
         day = day.plusDays(1)

@@ -63,7 +63,7 @@ fun calmest(sits: List<Sat>): Pair<String, Int>? =
 
 // Steps, water and sleep
 
-fun waterGoal(d: LocalDate) = if (isWorkoutDay(d)) 2.3 else 2.0
+fun waterGoal(d: LocalDate, base: Double = 2.0) = if (isWorkoutDay(d)) base + 0.3 else base
 
 /**
  * The step goal and the day it was set, or null to leave it alone. It starts at your own average plus 1,000
@@ -116,6 +116,26 @@ fun shortTitle(title: String): String {
     val main = title.substringBefore(" - ").substringBefore(":").trim()
     return if (main.length <= 32) main else main.take(30).trim() + "…"
 }
+
+// Weigh-in and tape
+
+/** Weight: Sundays, and any day once a week has gone by. Tape: every 4 weeks. Both at the start. */
+fun weightDue(last: LocalDate?, today: LocalDate) =
+    last == null || (last != today && (today.dayOfWeek == DayOfWeek.SUNDAY || !last.plusDays(7).isAfter(today)))
+
+fun tapeDue(last: LocalDate?, today: LocalDate) = last == null || !last.plusDays(28).isAfter(today)
+
+// Sick or travel
+
+/** Inside a pause: from (included) to (not included); an open pause has no end. */
+fun isAway(away: List<Pair<LocalDate, LocalDate?>>, d: LocalDate) =
+    away.any { d >= it.first && (it.second == null || d < it.second!!) }
+
+/** The training block waits for you: its start moves by the days you were away. */
+fun blockAfterPause(block: LocalDate, from: LocalDate, today: LocalDate): LocalDate =
+    minOf(today, block.plusDays(java.time.temporal.ChronoUnit.DAYS.between(maxOf(from, block), today).coerceAtLeast(0)))
+
+fun backupDue(last: LocalDate?, today: LocalDate) = last == null || !last.plusDays(7).isAfter(today)
 
 // Moving between pages
 

@@ -49,7 +49,13 @@ import java.util.Locale
 
 private class Habit(val id: String, val name: String, val sub: String, val color: Color, val screen: String?)
 
-private fun habit(store: Store, id: String, d: LocalDate) = when (id) {
+private fun habit(store: Store, id: String, d: LocalDate): Habit {
+    val h = plainHabit(store, id, d)
+    val cue = if (id.startsWith("my:")) "" else store.after(id)
+    return if (cue.isEmpty()) h else Habit(h.id, h.name, "After $cue · ${h.sub}", h.color, h.screen)
+}
+
+private fun plainHabit(store: Store, id: String, d: LocalDate) = when (id) {
     "learn" -> {
         val book = store.books.firstOrNull { it.id == store.current && it.active } ?: store.books.firstOrNull { it.active }
         Habit(id, "Learn", if (book == null) "Your shelf · 5 min" else "${shortTitle(book.title)}, ${book.unit} ${book.page} · 5 min", Olive, "learn")
@@ -57,7 +63,7 @@ private fun habit(store: Store, id: String, d: LocalDate) = when (id) {
     "med" -> Habit(id, "Meditate", "Sit · 2 to 10 min", Green, "sit")
     "water" -> {
         val drunk = store.amounts("water")[d]
-        val goal = clean(waterGoal(d))
+        val goal = clean(waterGoal(d, store.waterBase))
         Habit(id, "Water", if (drunk == null) "$goal litres" else "${"%.2f".format(drunk)} of $goal L in Health Connect", Rust, null)
     }
     "ex" -> Habit(id, "Exercise", "Noon · about ${minutesFor(blockWeek(ChronoUnit.DAYS.between(store.blockStart, d)))} min", Rust, "session")
@@ -105,11 +111,13 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
             Label(if (back) "Yesterday" else "Day ${ChronoUnit.DAYS.between(first, today).toInt().coerceAtLeast(0) + 1}", 44)
             Label(day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.UK)), 19, Soft, italic = true)
             Spacer(Modifier.height(10.dp))
-            Tree(store, today, grow, glow = !back && left.isEmpty())
+            Tree(store, today, grow, glow = !back && left.isEmpty() && !isAway(store.away, day))
             Spacer(Modifier.height(8.dp))
             val minutes = minutesLeft(left)
+            val paused = isAway(store.away, day)
             Label(
                 when {
+                    paused -> "Paused. Nothing counts, nothing is missed."
                     left.isEmpty() -> if (back) "Yesterday is on the tree" else "Today is on the tree"
                     back -> "Tap what you did"
                     minutes > 0 -> "${left.size} left · about $minutes min"
@@ -117,6 +125,7 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
                 },
                 22, bold = true,
             )
+            if (!back && paused) TextLink("I'm back", Green) { store.setAway(false, today) }
             if (!back) {
                 val missed = missedYesterday(today, first, store::habits, store::done)
                 val still = missed.filter { it in left }

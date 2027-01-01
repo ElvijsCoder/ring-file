@@ -2,6 +2,7 @@ package app.ringfile
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,6 +52,26 @@ private fun restore(c: Context, backup: Backup) {
     c.filesDir.listFiles().orEmpty().filter { safeFileName(it.name) && it.name !in backup.files }.forEach { it.delete() }
 }
 
+private fun write(c: Context, uri: Uri, locker: Locker) {
+    // sealed fully before the file is touched; "wt" replaces last week's
+    val sealed = seal(locker, collect(c))
+    c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(sealed) }
+    prefs(c, "backup").edit().putString("last", LocalDate.now().toString()).putString("auto", LocalDate.now().toString())
+        .remove("failed").apply()
+}
+
+/** Called when the app opens: once a week, writes over the file you chose. */
+// ponytail: one rolling file, and only while the app is opened; keep several if one ever goes bad
+fun autoBackup(c: Context) {
+    val p = prefs(c, "backup")
+    val uri = p.getString("uri", null) ?: return
+    if (!backupDue(p.getString("auto", null)?.let(LocalDate::parse), LocalDate.now())) return
+    runCatching {
+        val base = java.util.Base64.getDecoder()
+        write(c, Uri.parse(uri), Locker(base.decode(p.getString("salt", "")), base.decode(p.getString("key", ""))))
+    }.onFailure { p.edit().putBoolean("failed", true).apply() }
+}
+
 /** Save everything to one locked file wherever you choose, or put it back. */
 @Composable
 fun BackupSection() {
@@ -86,6 +107,20 @@ fun BackupSection() {
         }
     }
 
+    var weekly by remember { mutableStateOf(prefs(context, "backup").getString("uri", null) != null) }
+    val choose = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
+        if (uri != null && password.length >= 8) work("Saving…") {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            val locker = locker(password)
+            write(context, uri, locker)
+            val base = java.util.Base64.getEncoder()
+            prefs(context, "backup").edit().putString("uri", uri.toString())
+                .putString("salt", base.encodeToString(locker.salt)).putString("key", base.encodeToString(locker.key)).apply()
+            weekly = true
+            "Weekly backup is on, and the first one is saved."
+        } else if (uri != null) status = "The password was lost on the way. Type it and try again."
+    }
+
     Section("BACKUP")
     val last = prefs(context, "backup").getString("last", null)
     Label(if (last == null) "No backup yet. Your records exist only on this phone." else "Last backup: ${short(LocalDate.parse(last))}", 18, Soft)
@@ -96,6 +131,19 @@ fun BackupSection() {
     }
     Pill("Restore a backup", Soft) {
         if (password.isNotEmpty() && !busy) pick.launch(arrayOf("*/*")) else status = "Type the backup's password first."
+    }
+    if (weekly) {
+        val failed = prefs(context, "backup").getBoolean("failed", false)
+        Label(
+            if (failed) "The weekly backup could not be written. Turn it off and on again." else "Weekly backup is on. It runs when you open the app.",
+            18, if (failed) Rust else Green,
+        )
+        TextLink("Turn weekly backup off", Soft) {
+            prefs(context, "backup").edit().remove("uri").remove("salt").remove("key").remove("auto").remove("failed").apply()
+            weekly = false
+        }
+    } else Pill("Back up every week", Soft) {
+        if (ready) choose.launch("ringfile-weekly.rfb") else status = "Type a password of at least 8 characters first."
     }
     if (status.isNotEmpty()) Label(status, 18, Rust)
     found?.let { backup ->

@@ -45,6 +45,11 @@ fun HabitsScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
             // only on the day it was made, while there is no history to lose
             if (h.added == today) TextLink("Remove", Soft) { store.remove(h.id) }
         }
+        Section("YOUR PLANS")
+        Label("After what do you do it? It shows on Today.", 18, Soft)
+        listOf("med", "learn", "water", "ex").forEach { id ->
+            Field("${store.name(id)}: after…", store.after(id)) { store.setAfter(id, it) }
+        }
         Spacer(Modifier.height(16.dp))
         val from = nextHabitFrom(mine.map { it.added }, today)
         when {

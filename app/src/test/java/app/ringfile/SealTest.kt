@@ -26,6 +26,11 @@ class SealTest {
         assertTrue(unseal("correct horse", sealed) == null)
     }
 
+    @Test fun aKeptKeyMakesABackupThePasswordOpens() {
+        val kept = locker("correct horse")
+        assertEquals(backup.prefs, unseal("correct horse", seal(kept, backup))!!.prefs)
+    }
+
     @Test fun aBackupCannotWriteElsewhere() {
         assertTrue(!safeFileName("../shared_prefs/days.xml"))
         assertTrue(safeFileName("cover-123.jpg"))

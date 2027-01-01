@@ -163,6 +163,16 @@ fun HistoryScreen(store: Store, onBack: () -> Unit) {
     Page("Sessions", "BODY", onBack) {
         val all = store.sessions
         if (all.isEmpty()) Label("Finished sessions show up here.", 20, Soft)
+        val moves = all.flatMap { s ->
+            val items = s.getJSONArray("items")
+            if (s.getBoolean("short")) emptyList() else (0 until items.length()).map { items.getJSONObject(it) }
+        }.groupBy { it.getString("name") }.filter { it.value.size > 1 }
+        if (moves.isNotEmpty()) Section("PROGRESS")
+        moves.forEach { (name, done) ->
+            val values = done.map { it.getInt("target").toDouble() }
+            Pair2(name, "${clean(values.first())} → ${clean(values.last())}")
+            Line(values, name)
+        }
         all.indices.reversed().forEach { n ->
             val s = all[n]
             Section("${short(s.date()).uppercase()} · WEEK ${s.getInt("week")}" + if (s.getBoolean("short")) " · 10 MIN" else "")

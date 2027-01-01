@@ -25,7 +25,7 @@ fun drawWidgets(c: Context) {
     val left = habits.count { it !in done }
     val views = RemoteViews(c.packageName, R.layout.widget)
     val number = ChronoUnit.DAYS.between(store.first, day).toInt().coerceAtLeast(0) + 1
-    views.setTextViewText(R.id.title, "Day $number · ${if (left == 0) "on the tree" else "$left left"}")
+    views.setTextViewText(R.id.title, "Day $number · ${if (store.awaySince != null) "paused" else if (left == 0) "on the tree" else "$left left"}")
     // ponytail: room for six; a fourth blood focus point would not show
     intArrayOf(R.id.h0, R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5).forEachIndexed { i, slot ->
         val id = habits.getOrNull(i)

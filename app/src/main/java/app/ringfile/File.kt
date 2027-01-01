@@ -1,6 +1,10 @@
 package app.ringfile
 
 import android.content.Intent
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +55,7 @@ fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     Tab("rings", "Rings", open) {
         Label("One ring for each week since ${short(first)}.", 18, Soft)
         val weeks = (ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7).toInt()
+        YearTree(store, first, weeks, areas.map { it.second to it.third })
         // ponytail: the last year is plenty to scroll through
         for (w in weeks downTo maxOf(0, weeks - 52)) {
             val start = first.plusDays(7L * w)
@@ -75,6 +80,34 @@ fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     }
 }
 
+/** The whole year at once: one ring a week, growing outward, darker for more days. */
+@Composable
+private fun YearTree(store: Store, first: LocalDate, weeks: Int, areas: List<Pair<Set<String>, Color>>) {
+    val shown = (maxOf(0, weeks - 51)..weeks).map { w ->
+        areas.map { areaDays(first.plusDays(7L * w), it.first, store::done) }
+    }
+    val grown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grown.animateTo(1f, tween(1600)) }
+    Canvas(
+        Modifier.fillMaxWidth().aspectRatio(1f).padding(vertical = 12.dp)
+            .semantics { contentDescription = "Your year in rings, one for each week, oldest in the middle" }
+    ) {
+        val r = size.minDimension / 2 / 1.03f
+        drawCircle(Soft.copy(alpha = 0.7f), r * 0.03f, center)
+        // where the year will reach
+        ring(r, 0, 0f, 360f, Hair, 1.dp.toPx())
+        shown.forEachIndexed { i, counts ->
+            if (i > grown.value * shown.size) return@forEachIndexed
+            // one seed for all, so close rings never cross
+            areas.forEachIndexed { n, area ->
+                ring(r * (0.07f + i * 0.0176f), 0, -90f + n * 120f + 3f, 114f, area.second.copy(alpha = 0.12f + 0.78f * counts[n] / 7f), r * 0.013f)
+            }
+        }
+    }
+    Label("Each ring is a week, growing outward to a full year. Darker means more days.", 16, Soft, italic = true)
+    HorizontalDivider(Modifier.padding(top = 10.dp), color = Hair)
+}
+
 private val Parts = listOf("Habits", "Training", "Books", "Body numbers", "Blood", "Notes and debriefs")
 
 private fun plain(json: String) = json.filter { it !in "{}\"" }.replace(",", ", ")
@@ -87,7 +120,8 @@ private fun report(store: Store, today: LocalDate, weeks: Int?, parts: Set<Strin
         out.append("\nHABITS\n")
         var d = from
         while (d <= today) {
-            out.append("$d: ${store.done(d).sorted().joinToString { store.name(it) }.ifEmpty { "nothing" }}\n")
+            val away = if (isAway(store.away, d)) "paused; " else ""
+            out.append("$d: $away${store.done(d).sorted().joinToString { store.name(it) }.ifEmpty { "nothing" }}\n")
             d = d.plusDays(1)
         }
     }
@@ -110,7 +144,7 @@ private fun report(store: Store, today: LocalDate, weeks: Int?, parts: Set<Strin
             b.notes.forEach { out.append("${b.title}, ${b.unit} ${it.page}: ${it.text}\n") }
             if (b.idea.isNotEmpty()) out.append("${b.title}, idea to keep: ${b.idea}\n")
         }
-        (store.entries("intention") + store.entries("debriefs")).filter { it.date() >= from }.sortedBy { it.date() }
+        (store.entries("intention") + store.entries("debriefs") + store.entries("obstacles")).filter { it.date() >= from }.sortedBy { it.date() }
             .forEach { out.append(plain(it.toString())).append('\n') }
     }
     if ("Body numbers" in parts) {
@@ -142,7 +176,16 @@ fun FileScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     Tab("file", "File", open) {
         Section("SETTINGS")
         Entry("Reminders", "Morning, workout and evening") { open("reminders") }
-        Entry("Your habits", "Add up to two, or pause one") { open("habits") }
+        Entry("Your habits", "Add up to two, plans, or pause one") { open("habits") }
+        Label("Water a day, litres (+0.3 on workout days)", 17, Soft, Modifier.padding(top = 10.dp))
+        Chips(listOf("1.5", "2", "2.5", "3"), clean(store.waterBase)) { store.waterBase = it.toDouble() }
+        val since = store.awaySince
+        Label(
+            if (since == null) "Ill or travelling? Pause, and nothing is counted as missed." else "Paused since ${short(since)}.",
+            17, Soft, Modifier.padding(top = 10.dp),
+        )
+        TextLink(if (since == null) "Pause Ring File" else "I'm back", Rust) { store.setAway(since == null, today) }
+        LockSetting()
         HealthSection(store, today)
 
         Section("SHARE A REPORT")

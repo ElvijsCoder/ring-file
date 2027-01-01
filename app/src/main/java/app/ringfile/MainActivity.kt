@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import java.time.LocalDateTime
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     private val store by lazy { Store(applicationContext) }
@@ -45,14 +46,21 @@ class MainActivity : ComponentActivity() {
         request = intent.getStringExtra("open")
     }
 
+    private var locked by mutableStateOf(false)
+
     override fun onStart() {
         super.onStart()
+        locked = Lock.needed(this)
+        hideFromRecents(this)
+        val app = applicationContext
+        thread { autoBackup(app) }
         scheduleReminders(this)
         active = true
     }
 
     override fun onStop() {
         active = false
+        Lock.left()
         drawWidgets(this)
         super.onStop()
     }
@@ -111,7 +119,9 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
-            if (opening) Opening { opening = false }
+            Box(Modifier.fillMaxSize()) {
+            // the opening waits for the lock, so you still see it
+            if (opening) { if (!locked) Opening { opening = false } }
             else Box(Modifier.fillMaxSize().background(Paper)) {
                 AnimatedContent(
                     targetState = screen,
@@ -161,6 +171,14 @@ class MainActivity : ComponentActivity() {
                         } else TodayScreen(store, today, open)
                     }
                 }
+            }
+            // not over the lock or the opening: a dialog would show above both
+            if (screen == "today" && !locked && !opening) CheckIn(store, today, open)
+            // on top, so what you were doing is still there afterwards
+            if (locked) LockScreen {
+                Lock.opened()
+                locked = false
+            }
             }
         }
     }
