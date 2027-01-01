@@ -1,0 +1,19 @@
+package app.ringfile
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+class RulesTest {
+    @Test fun lateNightBelongsToTheDayBefore() {
+        assertEquals(LocalDate.of(2027, 1, 1), dayOf(LocalDateTime.of(2027, 1, 2, 3, 59)))
+        assertEquals(LocalDate.of(2027, 1, 2), dayOf(LocalDateTime.of(2027, 1, 2, 4, 0)))
+    }
+
+    @Test fun twoHabitsOnOneDayCountOnce() {
+        val start = LocalDate.of(2027, 1, 1)
+        val log = mapOf(start to setOf("water", "ex"), start.plusDays(7) to setOf("water"))
+        assertEquals(1, areaDays(start, setOf("water", "ex")) { log[it] ?: emptySet() })
+    }
+}

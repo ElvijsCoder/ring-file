@@ -1,0 +1,15 @@
+package app.ringfile
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** A day ends at 04:00, so a late evening still counts. */
+fun dayOf(now: LocalDateTime): LocalDate = now.minusHours(4).toLocalDate()
+
+fun isWorkoutDay(d: LocalDate) =
+    d.dayOfWeek in listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+
+/** Days out of 7, from weekStart, on which any of the area's habits was done. */
+fun areaDays(weekStart: LocalDate, habits: Set<String>, done: (LocalDate) -> Set<String>): Int =
+    (0L..6L).count { i -> done(weekStart.plusDays(i)).any { it in habits } }
