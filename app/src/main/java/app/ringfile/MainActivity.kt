@@ -67,6 +67,17 @@ class MainActivity : ComponentActivity() {
         if (id !in done(today)) toggle(id)
     }
 
+    // targets and swaps live apart from the daily ticks
+    private val training by lazy {
+        val log = getSharedPreferences("training", Context.MODE_PRIVATE)
+        Training(
+            target = { log.getInt(it, Moves.getValue(it).start) },
+            saveTarget = { id, n -> log.edit().putInt(id, n).apply() },
+            hurt = { log.getStringSet("hurt", null) ?: emptySet() },
+            saveHurt = { log.edit().putStringSet("hurt", (log.getStringSet("hurt", null) ?: emptySet()) + it).apply() },
+        )
+    }
+
     override fun onStart() {
         super.onStart()
         active = true
@@ -95,24 +106,27 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             // saveable, so a rebuilt screen comes back to the same place
-            var sitting by rememberSaveable { mutableStateOf(false) }
-            if (sitting) {
-                BackHandler { sitting = false }
+            var screen by rememberSaveable { mutableStateOf("today") }
+            if (screen == "sit") {
+                BackHandler { screen = "today" }
                 SitScreen(
                     active,
                     store.getString("sound", null) ?: "Rain",
                     onSound = { store.edit().putString("sound", it).apply() },
-                    onBack = { sitting = false },
+                    onBack = { screen = "today" },
                     onDone = { mark("med") },
                 )
+            } else if (screen == "session") {
+                val week = (ChronoUnit.DAYS.between(start(), today) / 7).toInt().coerceAtLeast(0)
+                SessionScreen(active, today.dayOfWeek, week, training, onBack = { screen = "today" }, onDone = { mark("ex") })
             } else {
-                Today { sitting = true }
+                Today { screen = it }
             }
         }
     }
 
     @Composable
-    private fun Today(openSit: () -> Unit) {
+    private fun Today(open: (String) -> Unit) {
         @Suppress("UNUSED_VARIABLE") val redraw = changes
         val day = today
         val first = start()
@@ -121,7 +135,7 @@ class MainActivity : ComponentActivity() {
             Habit("learn", "Learn", "Read, 5 min", Olive),
             Habit("med", "Meditate", "Tap to sit · hold to tick", Green),
             Habit("water", "Water", "2 litres" + if (isWorkoutDay(day)) " · 2.3 on workout days" else "", Rust),
-            if (isWorkoutDay(day)) Habit("ex", "Exercise", "Noon · 35 min", Rust) else null,
+            if (isWorkoutDay(day)) Habit("ex", "Exercise", "Tap to train · hold to tick", Rust) else null,
         )
         val ticked = done(day)
         val left = habits.count { it.id !in ticked }
@@ -141,7 +155,11 @@ class MainActivity : ComponentActivity() {
             Label(if (left == 0) "Today is on the tree" else "$left left today", 22, bold = true)
             Spacer(Modifier.height(12.dp))
             habits.forEach { h ->
-                val tap = if (h.id == "med") openSit else ({ toggle(h.id) })
+                val tap: () -> Unit = when (h.id) {
+                    "med" -> ({ open("sit") })
+                    "ex" -> ({ open("session") })
+                    else -> ({ toggle(h.id) })
+                }
                 HabitRow(h, h.id in ticked, tap) { toggle(h.id) }
             }
             Spacer(Modifier.height(16.dp))

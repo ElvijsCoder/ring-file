@@ -26,10 +26,10 @@ private const val PAST = 11
 /** A slightly uneven arc, like a growth ring. Angles in degrees, 0 at the top. */
 private fun DrawScope.ring(r: Float, seed: Int, from: Float, sweep: Float, color: Color, width: Float) {
     val path = Path()
-    val steps = (sweep / 3f).toInt().coerceAtLeast(1)
+    val steps = (sweep / 1.5f).toInt().coerceAtLeast(1)
     for (i in 0..steps) {
         val a = (from + sweep * i / steps - 90f) * (PI / 180).toFloat()
-        val w = 1f + 0.016f * sin(3 * a + seed * 0.7f) + 0.011f * sin(5 * a + seed * 1.9f) + 0.006f * sin(11 * a + seed)
+        val w = 1f + 0.016f * sin(3 * a + seed * 0.7f) + 0.011f * sin(5 * a + seed * 1.9f) + 0.002f * sin(11 * a + seed)
         val x = center.x + r * w * cos(a)
         val y = center.y + r * w * sin(a)
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
