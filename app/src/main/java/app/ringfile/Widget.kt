@@ -7,13 +7,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
+import android.graphics.Path
 import android.widget.RemoteViews
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class TodayWidget : AppWidgetProvider() {
@@ -22,7 +21,7 @@ class TodayWidget : AppWidgetProvider() {
 
 private class WidgetRow(val name: String, val area: String, val done: Boolean)
 
-/** Today in the dotted-ring style: one arc per area round the day number, habits beside it. Tapping opens the app. */
+/** Today on paper: one growth ring per area round the day number, habits beside it. Tapping opens the app. */
 fun drawWidgets(c: Context) {
     val manager = AppWidgetManager.getInstance(c)
     val ids = manager.getAppWidgetIds(ComponentName(c, TodayWidget::class.java))
@@ -39,7 +38,7 @@ fun drawWidgets(c: Context) {
     val paused = store.awaySince != null
 
     val views = RemoteViews(c.packageName, R.layout.widget)
-    views.setImageViewBitmap(R.id.art, art(number, rows, paused))
+    views.setImageViewBitmap(R.id.art, art(c, number, rows, paused))
     val left = rows.count { !it.done }
     views.setContentDescription(
         R.id.art,
@@ -49,75 +48,90 @@ fun drawWidgets(c: Context) {
     manager.updateAppWidget(ids, views)
 }
 
-private const val White = 0xFFF2F2EE.toInt()
-private const val Grey = 0xFF8A8A86.toInt()
-private const val Dim = 0xFF2A2A2A.toInt()
-private val Colours = mapOf("Body" to 0xFFD0835F.toInt(), "Spirit" to 0xFFB7A3CB.toInt(), "Mind" to 0xFFC6AB5C.toInt())
+private const val Bg = 0xFFF5F1E6.toInt()
+private const val Text = 0xFF33352B.toInt()
+private const val Faded = 0xFF5F5E50.toInt()
+private const val Line = 0xFFCBC4AD.toInt()
+private const val Red = 0xFF8A4C38.toInt()
+private const val Wood = 0x7A6A45
+private val Colours = mapOf("Body" to 0xA5624A, "Spirit" to 0x745F87, "Mind" to 0x94813D)
 
-// 5 by 7 dot digits
-private val Digits = listOf(
-    "01110 10001 10011 10101 11001 10001 01110", "00100 01100 00100 00100 00100 00100 01110",
-    "01110 10001 00001 00010 00100 01000 11111", "11110 00001 00001 01110 00001 00001 11110",
-    "00010 00110 01010 10010 11111 00010 00010", "11111 10000 11110 00001 00001 10001 01110",
-    "00110 01000 10000 11110 10001 10001 01110", "11111 00001 00010 00100 01000 01000 01000",
-    "01110 10001 10001 01110 10001 10001 01110", "01110 10001 10001 01111 00001 00010 01100",
-).map { it.split(" ") }
+private fun solid(rgb: Int) = rgb or (0xFF shl 24)
+private fun faint(rgb: Int, alpha: Int) = rgb or (alpha shl 24)
 
-private fun art(number: Int, rows: List<WidgetRow>, paused: Boolean): Bitmap {
+/** A slightly uneven arc, like a growth ring. Degrees run clockwise from the top. */
+private fun wobble(cx: Float, cy: Float, r: Float, seed: Float, from: Float, sweep: Float): Path {
+    val path = Path()
+    val steps = (sweep / 3f).toInt().coerceAtLeast(1)
+    for (i in 0..steps) {
+        val a = (from + sweep * i / steps - 90f) * PI.toFloat() / 180f
+        val rr = r + 1.1f * sin(3 * a + seed) + 0.7f * sin(5 * a + seed * 2)
+        if (i == 0) path.moveTo(cx + rr * cos(a), cy + rr * sin(a)) else path.lineTo(cx + rr * cos(a), cy + rr * sin(a))
+    }
+    return path
+}
+
+private fun art(c: Context, number: Int, rows: List<WidgetRow>, paused: Boolean): Bitmap {
     val scale = 3f
     val bitmap = Bitmap.createBitmap((340 * scale).toInt(), (160 * scale).toInt(), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(scale, scale)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    fun dot(x: Float, y: Float, r: Float, colour: Int) {
-        paint.style = Paint.Style.FILL
+    val corners = Path()
+    corners.addRoundRect(0f, 0f, 340f, 160f, 28f, 28f, Path.Direction.CW)
+    canvas.clipPath(corners)
+
+    fun stroke(path: Path, colour: Int, width: Float) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = width
         paint.color = colour
-        canvas.drawCircle(x, y, r, paint)
+        canvas.drawPath(path, paint)
     }
-
-    // three arcs of 17 dots, filled by how much of the area is done today
-    listOf("Body" to 4f, "Spirit" to 124f, "Mind" to 244f).forEach { (area, from) ->
-        val mine = rows.filter { it.area == area }
-        val lit = if (paused || mine.isEmpty()) 0 else (17f * mine.count { it.done } / mine.size).roundToInt()
-        for (i in 0 until 17) {
-            val a = (from + i * 7f - 90f) * PI.toFloat() / 180f
-            dot(80 + 60 * cos(a), 80 + 60 * sin(a), 2.8f, if (i < lit) Colours.getValue(area) else Dim)
-        }
-    }
-
-    val text = number.toString()
-    val gap = if (text.length > 2) 3.2f else 4.2f
-    // each digit is 4 gaps wide with 2 between
-    val x0 = 80 - (text.length * 6 - 2) * gap / 2
-    text.forEachIndexed { i, digit ->
-        Digits[digit - '0'].forEachIndexed { y, line ->
-            line.forEachIndexed { x, on -> if (on == '1') dot(x0 + (i * 6 + x) * gap, 80 - 3 * gap + y * gap, gap * 0.38f, White) }
-        }
-    }
-
-    paint.typeface = Typeface.MONOSPACE
-    paint.textSize = 15f
-    paint.letterSpacing = 0.12f
-    fun write(s: String, x: Float, y: Float, colour: Int) {
+    fun write(s: String, x: Float, y: Float, font: Int, size: Float, colour: Int) {
         paint.style = Paint.Style.FILL
+        paint.typeface = c.resources.getFont(font)
+        paint.textSize = size
         paint.color = colour
         canvas.drawText(s, x, y, paint)
     }
-    if (paused) write("PAUSED", 180f, 85f, Grey)
-    else {
-        val pitch = if (rows.size > 4) 22f else 27f
+
+    // wood in the bottom right corner
+    for (i in 0 until 9) stroke(wobble(340f, 160f, 18f + i * 11f, i.toFloat(), 270f, 90f), faint(Wood, 40), 1f)
+    // one thick ring per area, filled by how much of it is done today
+    listOf("Body", "Spirit", "Mind").forEachIndexed { n, area ->
+        val mine = rows.filter { it.area == area }
+        val colour = Colours.getValue(area)
+        val from = n * 120f + 5f
+        stroke(wobble(80f, 80f, 62f, 2f, from, 110f), faint(colour, 46), 11f)
+        val lit = if (paused || mine.isEmpty()) 0f else mine.count { it.done }.toFloat() / mine.size
+        if (lit > 0f) stroke(wobble(80f, 80f, 62f, 2f, from, 110f * lit), solid(colour), 11f)
+    }
+    listOf(26f, 35f, 44f, 51f).forEachIndexed { i, r -> stroke(wobble(80f, 80f, r, i * 1.7f, 0f, 360f), faint(Wood, 77), 1f) }
+
+    paint.textAlign = Paint.Align.CENTER
+    write(number.toString(), 80f, 92f, R.font.cormorant_bold, if (number > 99) 30f else 38f, Text)
+    paint.textAlign = Paint.Align.LEFT
+
+    paint.letterSpacing = 0.2f
+    write("TODAY", 168f, 34f, R.font.special_elite, 13f, Red)
+    paint.letterSpacing = 0f
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1f
+    paint.color = Line
+    canvas.drawLine(168f, 45f, 316f, 45f, paint)
+
+    if (paused) write("Paused", 168f, 102f, R.font.cormorant_bold, 24f, Faded)
+    else if (rows.isNotEmpty()) {
+        val pitch = minOf(30f, 100f / rows.size)
         rows.forEachIndexed { i, row ->
-            val y = 80 + (i - (rows.size - 1) / 2f) * pitch
-            val colour = Colours.getValue(row.area)
-            if (row.done) dot(180f, y, 6f, colour)
-            else {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1.5f
-                paint.color = colour
-                canvas.drawCircle(180f, y, 6f, paint)
-            }
-            val name = if (row.name.length > 12) row.name.take(11) + "…" else row.name
-            write(name.uppercase(), 198f, y + 5, if (row.done) Grey else White)
+            val y = 100 + (i - (rows.size - 1) / 2f) * pitch
+            paint.style = if (row.done) Paint.Style.FILL else Paint.Style.STROKE
+            paint.strokeWidth = 1.8f
+            paint.color = solid(Colours.getValue(row.area))
+            canvas.drawCircle(175f, y, minOf(6.5f, pitch * 0.35f), paint)
+            val name = if (row.name.length > 14) row.name.take(13) + "…" else row.name
+            write(name, 192f, y + 6, R.font.cormorant_bold, minOf(22f, pitch + 1), if (row.done) Faded else Text)
         }
     }
     return bitmap
