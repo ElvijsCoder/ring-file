@@ -96,9 +96,9 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
         store.toggle(day, it)
     }
 
-    Column(Modifier.fillMaxSize().paper().safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().paper(wood = false).safeDrawingPadding()) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+            Modifier.weight(1f).fillMaxWidth().paper().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

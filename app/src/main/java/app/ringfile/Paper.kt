@@ -18,11 +18,12 @@ private val Wood = Color(0xFF7A6A45)
 
 /** The page itself: paper with a faint grain, and wood rings coming out of the bottom left corner. */
 @Composable
-fun Modifier.paper(): Modifier {
+fun Modifier.paper(wood: Boolean = true): Modifier {
     val grain = ImageBitmap.imageResource(R.drawable.grain)
     val brush = remember(grain) { ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated)) }
     return background(Paper).drawBehind {
         drawRect(brush)
+        if (!wood) return@drawBehind
         // ring() draws round the middle, so the middle is moved to the corner
         translate(left = -size.width / 2, top = size.height / 2) {
             for (i in 0..9) ring(20.dp.toPx() + i * 14.dp.toPx(), i, 0f, 360f, Wood.copy(alpha = 0.13f), 1.dp.toPx())

@@ -68,7 +68,7 @@ class Store(context: Context) {
         write(days) { putString("away", list.joinToString(";") { "${it.first}/${it.second ?: ""}" }) }
     }
     var guide: String
-        get() = read { days.getString("guide", null) ?: "Off" }
+        get() = read { days.getString("guide", null)?.replace("Guided + Words", "Words") ?: "Off" }
         set(v) = write(days) { putString("guide", v) }
 
     var theme: String

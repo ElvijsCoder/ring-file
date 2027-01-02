@@ -42,7 +42,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val WithWords = "Guided + Words"
+private const val WithWords = "Words"
 
 /** active is false while the app is in the background: the sit and its sound pause. */
 @Composable
@@ -111,9 +111,13 @@ fun SitScreen(
             guide = it
             onGuide(it)
         }
-        if (guide == WithWords) Chips(Words.keys.toList(), theme, Violet) {
-            theme = it
-            onTheme(it)
+        if (guide == WithWords) {
+            Spacer(Modifier.height(8.dp))
+            Label("Words for", 20)
+            Chips(Words.keys.toList(), theme, Violet) {
+                theme = it
+                onTheme(it)
+            }
         }
         Spacer(Modifier.height(8.dp))
         Label("Sound", 20)
@@ -179,7 +183,7 @@ fun Chips(names: List<String>, picked: String, color: Color = Green, pick: (Stri
             val shape = RoundedCornerShape(22.dp)
             Box(
                 Modifier.clip(shape).background(if (on) color else Paper).border(1.dp, color, shape)
-                    .clickable { pick(name) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    .clickable { pick(name) }.padding(horizontal = 13.dp, vertical = 10.dp),
             ) { Label(name, 19, if (on) Paper else color) }
         }
     }

@@ -42,8 +42,8 @@ import java.time.temporal.ChronoUnit
 /** A page with the bottom bar, for Rings and File. */
 @Composable
 private fun Tab(here: String, title: String, open: (String) -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().paper().safeDrawingPadding()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
+    Column(Modifier.fillMaxSize().paper(wood = false).safeDrawingPadding()) {
+        Column(Modifier.weight(1f).fillMaxWidth().paper().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
             Label(title, 44, modifier = Modifier.padding(top = 16.dp))
             content()
         }
