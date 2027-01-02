@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
                         "sit" -> SitScreen(
                             active, store.sound, onSound = { store.sound = it },
                             startGuide = store.guide, onGuide = { store.guide = it },
+                            startTheme = store.theme, onTheme = { store.theme = it },
                             onFelt = { sound, minutes, before, after ->
                                 val sat = entry(today).put("sound", sound).put("min", minutes).put("before", before).put("after", after)
                                 store.setEntries("sits", store.entries("sits") + sat)

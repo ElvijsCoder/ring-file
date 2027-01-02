@@ -46,7 +46,7 @@ class Store(context: Context) {
         if (days.getString("start", null) == null) write(days) { putString("start", today.toString()) }
     }
     var sound: String
-        get() = read { days.getString("sound", null) ?: "Rain" }
+        get() = read { days.getString("sound", null) ?: "Ocean" }
         set(v) = write(days) { putString("sound", v) }
     /** The day the weigh-in pop-up was last answered. */
     var asked: String
@@ -70,6 +70,10 @@ class Store(context: Context) {
     var guide: String
         get() = read { days.getString("guide", null) ?: "Off" }
         set(v) = write(days) { putString("guide", v) }
+
+    var theme: String
+        get() = read { days.getString("theme", null) ?: "Calm" }
+        set(v) = write(days) { putString("theme", v) }
 
     // mind
     private val shelf = context.getSharedPreferences("books", Context.MODE_PRIVATE)

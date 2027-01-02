@@ -84,7 +84,7 @@ private fun show(c: Context, i: Int) {
     val debriefed = store.entries("debriefs").any { it.date() == day }
     val left = open.joinToString { store.name(it) }
     val (title, text, screen) = when {
-        i == 0 && "med" in open -> Triple("Morning", "An intention, then two minutes of sitting.", "spirit")
+        i == 0 && "med" in open -> Triple("Morning", "An intention, then a quiet sit.", "spirit")
         i == 1 && "ex" in open -> Triple("Workout time", "About 40 minutes, or 10 on a bad day.", "session")
         i == 2 && !debriefed -> Triple(
             if (open.isEmpty()) "Close the day" else "${open.size} left today",

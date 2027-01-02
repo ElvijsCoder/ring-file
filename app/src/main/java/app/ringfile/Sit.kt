@@ -41,17 +41,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val WithWords = "Guided + Words"
+
 /** active is false while the app is in the background: the sit and its sound pause. */
 @Composable
 fun SitScreen(
     active: Boolean, startSound: String, onSound: (String) -> Unit,
     startGuide: String, onGuide: (String) -> Unit,
+    startTheme: String, onTheme: (String) -> Unit,
     onFelt: (String, Int, String, String) -> Unit, onBack: () -> Unit, onDone: () -> Unit,
 ) {
     var guide by rememberSaveable { mutableStateOf(startGuide) }
+    var theme by rememberSaveable { mutableStateOf(startTheme) }
     var before by rememberSaveable { mutableStateOf("") }
     var after by rememberSaveable { mutableStateOf("") }
-    var sound by rememberSaveable { mutableStateOf(startSound) }
+    var sound by rememberSaveable { mutableStateOf(if (startSound in Sounds) startSound else "Silence") }
     var minutes by rememberSaveable { mutableStateOf(10) }
     var left by rememberSaveable { mutableStateOf(600) }
     var running by rememberSaveable { mutableStateOf(false) }
@@ -73,11 +77,18 @@ fun SitScreen(
         val playing = if (running && active && sound != "Silence") Sound(sound).also { it.start() } else null
         onDispose { playing?.stop() }
     }
-    val cue = if (guide == "Guided") guide(minutes).lastOrNull { it.first <= minutes * 60 - left }?.second else null
+    val script = when (guide) {
+        "Guided" -> guide(minutes)
+        WithWords -> guideWords(minutes, theme)
+        else -> emptyList()
+    }
+    // by position, so a line that comes round again is spoken again
+    val at = script.indexOfLast { it.first <= minutes * 60 - left }
+    val cue = script.getOrNull(at)?.second
     val context = LocalContext.current
     val voice = remember { Voice(context.applicationContext) }
     DisposableEffect(Unit) { onDispose { voice.stop() } }
-    LaunchedEffect(cue, running && active, guide) {
+    LaunchedEffect(at, running && active, guide) {
         if (running && active && cue != null) voice.cue(cue)
         // the last line may finish after the bell
         else if (!finished && guide != "Breath") voice.stop()
@@ -95,9 +106,13 @@ fun SitScreen(
         Stamp("‹ BACK", Green, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))
         Label("Sit", 44)
         Label("Guide", 20)
-        Chips(listOf("Off", "Guided", "Breath"), guide) {
+        Chips(listOf("Off", "Guided", WithWords, "Breath"), guide) {
             guide = it
             onGuide(it)
+        }
+        if (guide == WithWords) Chips(Words.keys.toList(), theme) {
+            theme = it
+            onTheme(it)
         }
         Spacer(Modifier.height(8.dp))
         Label("Sound", 20)
@@ -105,7 +120,7 @@ fun SitScreen(
         if (sound == "Binaural") Label("Needs headphones.", 16, Soft, italic = true)
         Spacer(Modifier.height(8.dp))
         Label("Minutes", 20)
-        Chips(listOf("2", "5", "10"), minutes.toString()) {
+        Chips(listOf("5", "10", "15", "20"), minutes.toString()) {
             if (!running) {
                 minutes = it.toInt()
                 left = minutes * 60

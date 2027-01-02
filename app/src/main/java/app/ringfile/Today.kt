@@ -58,9 +58,9 @@ private fun habit(store: Store, id: String, d: LocalDate): Habit {
 private fun plainHabit(store: Store, id: String, d: LocalDate) = when (id) {
     "learn" -> {
         val book = store.books.firstOrNull { it.id == store.current && it.active } ?: store.books.firstOrNull { it.active }
-        Habit(id, "Learn", if (book == null) "Your shelf · 5 min" else "${shortTitle(book.title)}, ${book.unit} ${book.page} · 5 min", Olive, "learn")
+        Habit(id, "Learn", if (book == null) "Your shelf" else "${shortTitle(book.title)}, ${book.unit} ${book.page}", Olive, "learn")
     }
-    "med" -> Habit(id, "Meditate", "Sit · 2 to 10 min", Green, "sit")
+    "med" -> Habit(id, "Meditate", "Sit · 5 to 20 min", Green, "sit")
     "water" -> {
         val drunk = store.amounts("water")[d]
         val goal = clean(waterGoal(d, store.waterBase))

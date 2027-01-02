@@ -38,11 +38,24 @@ class RulesTest {
     }
 
     @Test fun guidedSitFitsItsLength() {
-        listOf(2, 5, 10).forEach { minutes ->
+        listOf(5, 10, 15, 20).forEach { minutes ->
             val times = guide(minutes).map { it.first }
             assertEquals(0, times.first())
             assertEquals(minutes * 60 - 20, times.last())
             assertTrue(times.zipWithNext().all { (a, b) -> b - a >= 10 })
+        }
+    }
+
+    @Test fun guidedWordsFitEveryLength() {
+        Words.keys.forEach { theme ->
+            listOf(5, 10, 15, 20).forEach { minutes ->
+                val sit = guideWords(minutes, theme)
+                assertTrue(sit.map { it.first }.zipWithNext().all { (a, b) -> b - a >= 10 })
+                val said = sit.map { it.second }.filter { it != Words.getValue(theme).first() }
+                assertEquals(said.size, said.distinct().size)
+                if (minutes > 5) assertTrue(said.containsAll(Words.getValue(theme).drop(1)))
+                assertEquals(minutes * 60 - 20, sit.last().first)
+            }
         }
     }
 

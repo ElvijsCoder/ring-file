@@ -72,13 +72,18 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
         val target = if (due.isEmpty()) 0f else due.count { it in done }.toFloat() / due.size
         val key = "$today:$n"
         val part = remember(key) { Animatable(Shown.parts[key] ?: 0f) }
+        val flow = remember(key) { Animatable(0f) } // 1 while water is running, 0 once it is still
         LaunchedEffect(key, target) {
             // wait for the page (or the growing tree) to arrive, so the filling is seen
             delay(if (grow && key !in Shown.parts) 1700L else 450L)
-            part.animateTo(target, tween(1600, easing = FastOutSlowInEasing))
-            Shown.parts[key] = target
+            if (target != part.value) {
+                flow.animateTo(1f, tween(400))
+                part.animateTo(target, tween(2600, easing = FastOutSlowInEasing))
+                Shown.parts[key] = target
+            }
+            flow.animateTo(0f, tween(2000)) // the surface settles
         }
-        part
+        part to flow
     }
 
     Canvas(
@@ -130,11 +135,39 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
         val a = seen(0.92f)
         if (a > 0f) areas.forEachIndexed { n, (_, color) ->
             val from = -90f + n * 120f + 5f
-            val part = filled[n].value
+            val part = filled[n].first.value
             ring(r * 0.92f, 40, from, 110f, color.copy(alpha = 0.2f * a), r * 0.085f)
-            if (part > 0f) ring(r * 0.92f, 40, from, 110f * part, color.copy(alpha = a), r * 0.085f)
+            if (part > 0f) water(r * 0.92f, 40, from, 110f * part, color.copy(alpha = a), r * 0.085f, filled[n].second.value, ripple.value)
         }
     }
+}
+
+/**
+ * The same arc as [ring], filled like water: while [flow] is above 0 waves run along both banks
+ * and the front is a rounded drop. At 0 it is exactly the wooden ring.
+ */
+private fun DrawScope.water(r: Float, seed: Int, from: Float, sweep: Float, color: Color, width: Float, flow: Float, phase: Float) {
+    if (flow <= 0f) return ring(r, seed, from, sweep, color, width)
+    val steps = ceil(sweep / 1.5f).toInt().coerceAtLeast(1)
+    val outer = Path()
+    val inner = mutableListOf<Offset>()
+    var tip = center
+    for (i in 0..steps) {
+        val a = ((from + sweep * i / steps) * PI / 180).toFloat()
+        val mid = r * (1f + 0.013f * sin(3 * a + seed * 0.7f) + 0.008f * sin(5 * a + seed * 1.9f))
+        // whole multiples of phase, so the waves never jump when it starts over
+        val top = mid + width * (0.5f + 0.3f * flow * sin(a * 17f - phase * 9f))
+        val bottom = mid - width * (0.5f + 0.18f * flow * sin(a * 23f - phase * 13f))
+        if (i == 0) outer.moveTo(center.x + top * cos(a), center.y + top * sin(a))
+        else outer.lineTo(center.x + top * cos(a), center.y + top * sin(a))
+        inner += Offset(center.x + bottom * cos(a), center.y + bottom * sin(a))
+        tip = Offset(center.x + mid * cos(a), center.y + mid * sin(a))
+    }
+    inner.asReversed().forEach { outer.lineTo(it.x, it.y) }
+    outer.close()
+    drawPath(outer, color)
+    // one shape for the drop would show a seam while fading, so it is only drawn with the water
+    drawCircle(color, width * 0.62f * flow, tip)
 }
 
 /** An arc that wobbles a little, like real wood. */

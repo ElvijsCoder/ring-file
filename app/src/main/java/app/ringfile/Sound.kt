@@ -9,7 +9,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
-val Sounds = listOf("Silence", "Rain", "Drone", "432 Hz", "528 Hz", "Binaural")
+val Sounds = listOf("Silence", "Ocean", "Drone", "Binaural")
 private const val RATE = 44100
 
 /** Makes the sit sounds on the phone, so no audio files. "Bell" rings once and ends itself. */
@@ -28,6 +28,7 @@ class Sound(private val kind: String) {
         val buffer = ShortArray(4096)
         var n = 0L
         var low = 0f
+        var deep = 0f
         fun wave(hz: Double) = sin(2 * PI * hz * n / RATE).toFloat()
         track.play()
         while (playing && !(kind == "Bell" && n > RATE * 3)) {
@@ -35,17 +36,14 @@ class Sound(private val kind: String) {
                 var left: Float
                 var right: Float
                 when (kind) {
-                    "Rain" -> {
-                        low += 0.12f * (Random.nextFloat() * 2 - 1 - low)
-                        left = low * 0.5f + (Random.nextFloat() - 0.5f) * 0.03f
+                    "Ocean" -> {
+                        val noise = Random.nextFloat() * 2 - 1
+                        low += 0.15f * (noise - low) // foam
+                        deep += 0.02f * (noise - deep) // body of the water
+                        val swell = wave(0.05).let { it * it } // one wave every ten seconds
+                        left = deep * (0.4f + 0.8f * swell) + low * 0.22f * swell * swell
                         right = left
                     }
-                    "Drone" -> {
-                        left = (wave(110.0) * 0.10f + wave(165.0) * 0.06f + wave(220.3) * 0.04f) * (0.85f + 0.15f * wave(0.08))
-                        right = left
-                    }
-                    "432 Hz" -> { left = wave(432.0) * 0.09f; right = left }
-                    "528 Hz" -> { left = wave(528.0) * 0.09f; right = left }
                     "Binaural" -> { left = wave(200.0) * 0.12f; right = wave(210.0) * 0.12f }
                     else -> { left = wave(528.0) * 0.25f * exp(-2.0 * n / RATE).toFloat(); right = left }
                 }

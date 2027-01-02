@@ -119,7 +119,7 @@ fun shortTitle(title: String): String {
 
 // Guided sit
 
-/** What the guide says, and at which second. Longer sits get more, with more quiet between. */
+/** What the guide says, and at which second. Past ten minutes it is mostly silence. */
 fun guide(minutes: Int): List<Pair<Int, String>> {
     val total = minutes * 60
     val opening = listOf(
@@ -128,6 +128,14 @@ fun guide(minutes: Int): List<Pair<Int, String>> {
         30 to "Let breathing be easy now. Just notice it.",
         55 to "Count each breath out, up to ten. Then start again.",
     )
+    // the quiet stretch of the long sits
+    val later = listOf(
+        660 to "No need to count now. Rest in the quiet.",
+        780 to "If you have drifted, gently come back to the breath.",
+        860 to "Let the whole body rest, from your head to your feet.",
+        960 to "Nothing to do. Just sit.",
+        1080 to "Notice how quiet you have become.",
+    ).filter { it.first < total - 60 }
     val middle = when {
         minutes >= 10 -> listOf(
             120 to "If your mind wandered, that is normal. Come back to one.",
@@ -139,15 +147,123 @@ fun guide(minutes: Int): List<Pair<Int, String>> {
             480 to "Thoughts can come and go. No need to follow them.",
             540 to "Think of one thing you are glad of today.",
         )
-        minutes >= 5 -> listOf(
+        else -> listOf(
             100 to "If your mind wandered, that is normal. Come back to one.",
             150 to "Soften your forehead, jaw and shoulders.",
             200 to "Feel your body resting, and the breath moving through it.",
             250 to "Think of one thing you are glad of today.",
         )
-        else -> emptyList()
     }
-    return opening + middle + (total - 20 to "Gently notice the room again. Open your eyes when you are ready.")
+    return opening + middle + later + (total - 20 to "Gently notice the room again. Open your eyes when you are ready.")
+}
+
+// Guided sit with words
+
+/** Each theme: its mantra first, then its lines. Elvijs's own wishes, so change them only with him. */
+val Words = mapOf(
+    "Calm" to listOf(
+        "So… hum.",
+        "My thoughts can pass. I don't need to follow them.",
+        "I am here, in this breath.",
+        "The air around me is the air within me.",
+        "I am part of all of this.",
+    ),
+    "Peace" to listOf(
+        "Om… shanti.",
+        "That was then. I am here now.",
+        "I can put this worry down for a while.",
+        "What I cannot change, I let be.",
+        "May I be at peace with what is around me.",
+    ),
+    "Happiness" to listOf(
+        "May I be happy.",
+        "I can breathe before I react.",
+        "Everyone is carrying something.",
+        "May they be happy too.",
+        "There is something good right in front of me.",
+    ),
+    "Wealth" to listOf(
+        "Shreem… shreem.",
+        "I am open to wealth.",
+        "Money can come to me with ease.",
+        "Opportunities find me, and I notice them.",
+        "When the door opens, I walk through.",
+        "I am worthy of abundance.",
+        "I can trust my judgement and decide.",
+    ),
+)
+
+/** The further step of a long sit: three lines that go deeper, then one to come back with. */
+val Deeper = mapOf(
+    "Calm" to listOf(
+        "Notice the sounds around you. Let each one come and go.",
+        "Now notice the quiet they sit in.",
+        "Rest in that space, inside you and around you.",
+        "Stillness is here whenever you come back.",
+    ),
+    "Peace" to listOf(
+        "Picture one worry as a small cloud.",
+        "Watch it drift across a wide sky.",
+        "The sky stays, whatever passes through it.",
+        "Peace does not need everything to be finished.",
+    ),
+    "Happiness" to listOf(
+        "Bring to mind someone you love. May they be happy.",
+        "Now someone you barely know. May they be happy.",
+        "Now someone who irritates you. May they be happy too, if only a little.",
+        "You can carry this warmth into your day.",
+    ),
+    "Wealth" to listOf(
+        "Picture yourself facing a choice, calm and clear.",
+        "See yourself decide, and feel sure of it.",
+        "Picture something good arriving, and let yourself receive it.",
+        "You have done enough for now. Good things have room to arrive.",
+    ),
+)
+
+/** Lines spread evenly from one second to another. */
+private fun spread(from: Int, to: Int, lines: List<String>) =
+    lines.mapIndexed { i, line -> from + i * (to - from) / maxOf(1, lines.size - 1) to line }
+
+/** Each length has its own shape. The mantra comes back; no other line is said twice. */
+fun guideWords(minutes: Int, theme: String): List<Pair<Int, String>> {
+    val words = Words[theme] ?: Words.getValue("Calm")
+    val deeper = Deeper[theme] ?: Deeper.getValue("Calm")
+    val mantra = words.first()
+    val lines = words.drop(1)
+    val hear = "As you breathe out, hear this."
+    val sit = "Sit comfortably. Let your shoulders drop, and close your eyes."
+    val breathe = "Breathe in through your nose, and let the breath out slowly."
+    val easy = "Let breathing be easy now. Just notice it."
+    val rest = "Rest now. Nothing to chase."
+    val open = "Gently notice the room again. Open your eyes when you are ready."
+    return when (minutes) {
+        // short: straight to the words, three of them
+        5 -> listOf(0 to "Close your eyes, and take one slow breath.", 12 to hear, 22 to mantra) +
+            spread(55, 165, listOf(lines[0], lines[1], lines.last())) +
+            listOf(210 to mantra, 250 to "Take this with you.", 280 to open)
+        10 -> listOf(0 to sit, 20 to breathe, 50 to easy, 75 to hear, 85 to mantra) +
+            spread(140, 480, lines) +
+            listOf(520 to mantra, 545 to rest, 580 to open)
+        // words, quiet, then deeper
+        15 -> listOf(0 to sit, 20 to breathe, 50 to easy, 75 to hear, 85 to mantra) +
+            spread(130, 400, lines) + (500 to mantra) +
+            spread(570, 690, deeper.take(3)) +
+            listOf(800 to deeper[3], 845 to rest, 880 to open)
+        // body first, then words, quiet, deeper, quiet
+        else -> listOf(
+            0 to sit,
+            20 to breathe,
+            60 to "Notice your forehead and jaw. Let them soften.",
+            100 to "Now your shoulders, arms and hands. Heavy and still.",
+            140 to "Your chest and belly, rising and falling.",
+            180 to "Your legs and feet, resting on the ground.",
+            230 to hear,
+            240 to mantra,
+        ) + spread(300, 600, lines) + (720 to mantra) +
+            spread(840, 980, deeper.take(3)) +
+            listOf(1100 to deeper[3], 1140 to rest, 1180 to open)
+    }
 }
 
 // Weigh-in and tape

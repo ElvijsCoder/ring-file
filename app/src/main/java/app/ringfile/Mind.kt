@@ -192,7 +192,7 @@ private fun Current(store: Store, today: LocalDate, book: Book, show: (String) -
     val end = finishBy(today, book.total - book.page, book.read)
     if (week > 0) Label("$week ${book.unit}s this week" + if (end != null) " · about done by ${short(end)}" else "", 17, Soft)
     Spacer(Modifier.height(8.dp))
-    Pill("Read · 5 minutes", Olive) { show("read") }
+    Pill("Read", Olive) { show("read") }
     Pill("Log ${book.unit}s", Rust) { show("log") }
     TextLink("I finished it", Green) { show("finish") }
     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -227,15 +227,13 @@ private fun Current(store: Store, today: LocalDate, book: Book, show: (String) -
     if (status.isNotEmpty()) Label(status, 17, Soft)
 }
 
-/** Recall first when it's due, then a ring that fills over five minutes. */
+/** Recall first when it's due, then an open timer for as long as you read. */
 @Composable
 private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book, onDone: (Boolean) -> Unit, onBack: () -> Unit) {
     var started by rememberSaveable { mutableStateOf(0L) }
     var seconds by rememberSaveable { mutableStateOf(0) }
-    var buzzed by rememberSaveable { mutableStateOf(false) }
     var reveal by rememberSaveable { mutableStateOf(false) }
     var skipped by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
     // fixed for this visit, so the question doesn't vanish when its date is saved
     val due = remember { recallDue(store.lastRecall, today) }
     val recall = remember { book.notes.filter { it.date != today.toString() }.randomOrNull() }
@@ -243,10 +241,6 @@ private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book,
     LaunchedEffect(started, active) {
         while (started > 0 && active) {
             seconds = ((System.currentTimeMillis() - started) / 1000).toInt()
-            if (seconds >= SESSION && !buzzed) {
-                buzzed = true
-                signal(context)
-            }
             delay(1000)
         }
     }
@@ -276,17 +270,13 @@ private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book,
                     val box = Size(size.width - width * 2, size.height - width * 2)
                     drawCircle(Hair, size.minDimension / 2 - width, style = Stroke(width))
                     drawArc(
-                        Olive, -90f, 360f * (seconds.toFloat() / SESSION).coerceAtMost(1f), false,
+                        Olive, -90f, 360f * (seconds % 60) / 60f, false,
                         inset, box, style = Stroke(width, cap = StrokeCap.Round),
                     )
                 }
                 Label("%d:%02d".format(seconds / 60, seconds % 60), 44, bold = true)
                 Label(
-                    when {
-                        seconds >= SESSION -> "Five minutes. Stay as long as you like."
-                        started > 0 -> "Put the phone down. It buzzes at five minutes."
-                        else -> "Book open, then press start."
-                    },
+                    if (started > 0) "Put the phone down. Read as long as you like." else "Book open, then press start.",
                     18, Soft,
                 )
                 Spacer(Modifier.height(16.dp))
