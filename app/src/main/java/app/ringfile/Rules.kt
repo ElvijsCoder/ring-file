@@ -306,3 +306,9 @@ fun pageMove(from: String, to: String): Int {
         else -> 0
     }
 }
+
+/** "2 h 40 min", "25 min". */
+fun span(seconds: Int): String {
+    val minutes = (seconds + 30) / 60
+    return if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
+}

@@ -60,7 +60,7 @@ private fun plainHabit(store: Store, id: String, d: LocalDate) = when (id) {
         val book = store.books.firstOrNull { it.id == store.current && it.active } ?: store.books.firstOrNull { it.active }
         Habit(id, "Learn", if (book == null) "Your shelf" else "${shortTitle(book.title)}, ${book.unit} ${book.page}", Olive, "learn")
     }
-    "med" -> Habit(id, "Meditate", "Sit · 5 to 20 min", Green, "sit")
+    "med" -> Habit(id, "Meditate", "Sit · 5 to 20 min", Violet, "sit")
     "water" -> {
         val drunk = store.amounts("water")[d]
         val goal = clean(waterGoal(d, store.waterBase))
@@ -74,7 +74,7 @@ private fun plainHabit(store: Store, id: String, d: LocalDate) = when (id) {
             id, own.name,
             listOfNotNull(own.after.takeIf { it.isNotEmpty() }?.let { "After $it" }, own.small.takeIf { it.isNotEmpty() }).joinToString(" · ")
                 .ifEmpty { own.area },
-            when (own.area) { "Body" -> Rust; "Spirit" -> Green; else -> Olive },
+            when (own.area) { "Body" -> Rust; "Spirit" -> Violet; else -> Olive },
             when (own.tick) { "timer" -> "timer:$id"; "steps" -> "body"; else -> null },
         )
     }
@@ -96,7 +96,7 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
         store.toggle(day, it)
     }
 
-    Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().paper().safeDrawingPadding()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -157,7 +157,7 @@ private fun AreaCards(store: Store, today: LocalDate, first: LocalDate, open: (S
     val weekStart = first.plusDays(ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7 * 7)
     val cards = listOf(
         Triple("Body", store.area("Body"), "body") to Clay,
-        Triple("Spirit", store.area("Spirit"), "spirit") to Sage,
+        Triple("Spirit", store.area("Spirit"), "spirit") to Violet,
         Triple("Mind", store.area("Mind"), "learn") to Ochre,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

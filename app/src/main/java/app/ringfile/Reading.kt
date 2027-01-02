@@ -24,6 +24,8 @@ data class Book(
     val about: String = "",
     val idea: String = "",
     val recommend: String = "",
+    /** Seconds on the reading timer, per session. */
+    val time: List<Pair<LocalDate, Int>> = emptyList(),
 ) {
     val unit get() = if (kind == "Course") "lesson" else "page"
     val active get() = !queued && finished.isEmpty()
@@ -52,6 +54,7 @@ fun booksFrom(json: String): List<Book> = JSONArray(json).let { a ->
             about = o.text("about"),
             idea = o.text("idea"),
             recommend = o.text("recommend"),
+            time = o.items("time").map { it.date() to it.getInt("n") },
         )
     }
 }
@@ -63,5 +66,6 @@ fun List<Book>.toJson(): String = JSONArray(
             .put("notes", JSONArray(b.notes.map { JSONObject().put("d", it.date).put("page", it.page).put("text", it.text) }))
             .put("read", JSONArray(b.read.map { entry(it.first).put("n", it.second) }))
             .put("about", b.about).put("idea", b.idea).put("recommend", b.recommend)
+            .put("time", JSONArray(b.time.map { entry(it.first).put("n", it.second) }))
     }
 ).toString()

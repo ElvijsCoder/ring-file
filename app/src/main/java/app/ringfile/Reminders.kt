@@ -10,6 +10,8 @@ import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,8 +96,16 @@ private fun show(c: Context, i: Int) {
         else -> return
     }
     val manager = c.getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
-    val note = Notification.Builder(c, "reminders")
+    // a channel's sound is fixed once made, so a new sound needs a new channel id
+    manager.deleteNotificationChannel("reminders")
+    val channel = NotificationChannel("bowl", "Reminders", NotificationManager.IMPORTANCE_DEFAULT)
+    // by name, because resource numbers can change between builds and the channel keeps this address
+    channel.setSound(
+        Uri.parse("android.resource://${c.packageName}/raw/chime"),
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build(),
+    )
+    manager.createNotificationChannel(channel)
+    val note = Notification.Builder(c, "bowl")
         .setSmallIcon(R.drawable.ic_ring)
         .setContentTitle(title)
         .setContentText(text)
@@ -141,7 +151,7 @@ fun RemindersScreen(active: Boolean, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
+        Modifier.fillMaxSize().paper().safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
     ) {
         Stamp("‹ FILE", Rust, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))

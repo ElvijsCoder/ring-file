@@ -18,7 +18,7 @@ val Rust = Color(0xFF8A4C38)
 val Green = Color(0xFF456256)
 val Olive = Color(0xFF6D5C23)
 val Clay = Color(0xFFA5624A)
-val Sage = Color(0xFF5E7F6E)
+val Violet = Color(0xFF745F87)
 val Ochre = Color(0xFF94813D)
 
 val Serif = FontFamily(

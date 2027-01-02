@@ -66,8 +66,9 @@ fun MindScreen(store: Store, today: LocalDate, active: Boolean, onRead: () -> Un
 
     when {
         view == "add" -> AddBook(store, shelf)
-        view == "read" && current != null -> ReadNow(store, today, active, current, onDone = {
-            readFull = it
+        view == "read" && current != null -> ReadNow(store, today, active, current, onDone = { spent ->
+            readFull = spent >= SESSION
+            change(current.id) { b -> b.copy(time = b.time + (today to spent)) }
             view = "log"
         }, onBack = shelf)
         view == "log" && current != null -> Page("Where to?", "MIND", shelf) {
@@ -112,6 +113,24 @@ fun MindScreen(store: Store, today: LocalDate, active: Boolean, onRead: () -> Un
                 view = "shelf"
             }
         }
+        view == "learned" -> Page("Learned", "MIND", shelf) {
+            var what by rememberSaveable { mutableStateOf("") }
+            var empty by rememberSaveable { mutableStateOf(false) }
+            Field("What did you learn?", what, lines = 3) {
+                what = it
+                empty = false
+            }
+            if (empty) Label("A few words first.", 18, Rust)
+            Pill("Save", Rust) {
+                if (what.isBlank()) empty = true
+                else {
+                    store.setEntries("learned", store.entries("learned") + entry(today).put("text", what.trim()))
+                    onRead()
+                    note = "Saved. Learn is on the tree."
+                    view = "shelf"
+                }
+            }
+        }
         else -> Page("Mind", "TODAY", onBack) {
             if (note.isNotEmpty()) Label(note, 20, Green, italic = true)
             if (current == null) Label("Nothing on the go. Add what you want to read or learn.", 20, Soft)
@@ -144,9 +163,10 @@ fun MindScreen(store: Store, today: LocalDate, active: Boolean, onRead: () -> Un
                     Label("Finished ${short(LocalDate.parse(b.finished))}" + if (b.recommend.isNotEmpty()) " · recommend: ${b.recommend}" else "", 17, Soft)
                     if (b.about.isNotEmpty()) Label(b.about, 19)
                     if (b.idea.isNotEmpty()) Label("Idea to keep: ${b.idea}", 19)
+                    if (b.time.isNotEmpty()) Label("Read in ${span(b.time.sumOf { it.second })}", 17, Soft)
                     b.notes.forEach { Label("${b.unit} ${it.page}: ${it.text}", 17, Soft) }
                     TextLink("Read it again", Rust) {
-                        change(b.id) { it.copy(finished = "", page = 0) }
+                        change(b.id) { it.copy(finished = "", page = 0, time = emptyList()) }
                         store.current = b.id
                         shown = 0L
                     }
@@ -158,8 +178,13 @@ fun MindScreen(store: Store, today: LocalDate, active: Boolean, onRead: () -> Un
                 view = "add"
             }
             Pill("I learned something else today", Soft) {
-                onRead()
-                note = "Learn is on the tree."
+                note = ""
+                view = "learned"
+            }
+            val learned = store.entries("learned").reversed()
+            if (learned.isNotEmpty()) {
+                Section("THINGS I LEARNED")
+                learned.forEach { Label("${short(it.date())} · ${it.getString("text")}", 20) }
             }
         }
     }
@@ -191,6 +216,8 @@ private fun Current(store: Store, today: LocalDate, book: Book, show: (String) -
     val week = book.read.filter { it.first > today.minusDays(7) }.sumOf { it.second }
     val end = finishBy(today, book.total - book.page, book.read)
     if (week > 0) Label("$week ${book.unit}s this week" + if (end != null) " · about done by ${short(end)}" else "", 17, Soft)
+    val spent = book.time.filter { it.first > today.minusDays(7) }.sumOf { it.second }
+    if (spent >= 60) Label("${span(spent)} reading this week", 17, Soft)
     Spacer(Modifier.height(8.dp))
     Pill("Read", Olive) { show("read") }
     Pill("Log ${book.unit}s", Rust) { show("log") }
@@ -229,7 +256,7 @@ private fun Current(store: Store, today: LocalDate, book: Book, show: (String) -
 
 /** Recall first when it's due, then an open timer for as long as you read. */
 @Composable
-private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book, onDone: (Boolean) -> Unit, onBack: () -> Unit) {
+private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book, onDone: (Int) -> Unit, onBack: () -> Unit) {
     var started by rememberSaveable { mutableStateOf(0L) }
     var seconds by rememberSaveable { mutableStateOf(0) }
     var reveal by rememberSaveable { mutableStateOf(false) }
@@ -264,6 +291,9 @@ private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book,
         } else {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(20.dp))
+                if (started == 0L) Label(
+                    if (book.page > 0) "Start from ${book.unit} ${book.page}" else "Start from the beginning", 28, bold = true,
+                )
                 Canvas(Modifier.size(220.dp)) {
                     val width = 10.dp.toPx()
                     val inset = Offset(width, width)
@@ -282,14 +312,15 @@ private fun ReadNow(store: Store, today: LocalDate, active: Boolean, book: Book,
                 Spacer(Modifier.height(16.dp))
             }
             if (started == 0L) Pill("Start", Olive) { started = System.currentTimeMillis() }
-            else Pill("I'm done reading", Rust) { onDone(seconds >= SESSION) }
+            // ponytail: a timer left running counts six hours at most
+            else Pill("I'm done reading", Rust) { onDone(((System.currentTimeMillis() - started) / 1000).coerceAtMost(21_600L).toInt()) }
         }
     }
 }
 
 @Composable
 private fun Spine(book: Book, onClick: () -> Unit) {
-    val color = listOf(Clay, Sage, Olive, Rust, Green)[(book.id % 5).toInt()]
+    val color = listOf(Clay, Violet, Olive, Rust, Green)[(book.id % 5).toInt()]
     Box(Modifier.width(36.dp).height(150.dp).background(color).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Text(
             book.title, Modifier.requiredWidth(138.dp).rotate(-90f),
@@ -304,6 +335,7 @@ private fun AddBook(store: Store, onBack: () -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     var by by rememberSaveable { mutableStateOf("") }
     var total by rememberSaveable { mutableStateOf("") }
+    var at by rememberSaveable { mutableStateOf("") }
     var cover by rememberSaveable { mutableStateOf(0) }
     var status by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -317,6 +349,7 @@ private fun AddBook(store: Store, onBack: () -> Unit) {
         }
         val book = Book(
             System.currentTimeMillis(), title.trim(), by.trim(), kind,
+            page = newPage(at, 0, total.toIntOrNull()?.coerceAtLeast(0) ?: 0),
             total = total.toIntOrNull()?.coerceAtLeast(0) ?: 0, cover = if (kind == "Book") cover else 0, queued = queued,
         )
         store.books = store.books + book
@@ -325,7 +358,7 @@ private fun AddBook(store: Store, onBack: () -> Unit) {
     }
 
     Page("Add", "MIND", onBack) {
-        Chips(listOf("Book", "Course", "Skill", "Curious"), kind) { kind = it }
+        Chips(listOf("Book", "Course"), kind) { kind = it }
         Spacer(Modifier.height(10.dp))
         Field("Title", title) {
             title = it
@@ -360,6 +393,7 @@ private fun AddBook(store: Store, onBack: () -> Unit) {
         }
         if (status.isNotEmpty()) Label(status, 17, Soft)
         Field(if (kind == "Course") "Lessons, if known" else "Pages, if known", total, number = true) { total = it }
+        Field("Already on ${if (kind == "Course") "lesson" else "page"} (leave empty if new)", at, number = true) { at = it }
         Pill("Start it now", Rust) { add(false) }
         Pill("Add to Up next", Soft) { add(true) }
         HorizontalDivider(color = Hair)

@@ -33,13 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import androidx.compose.foundation.clickable
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** A page with the bottom bar, for Rings and File. */
 @Composable
 private fun Tab(here: String, title: String, open: (String) -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().paper().safeDrawingPadding()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
             Label(title, 44, modifier = Modifier.padding(top = 16.dp))
             content()
@@ -51,16 +54,18 @@ private fun Tab(here: String, title: String, open: (String) -> Unit, content: @C
 @Composable
 fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     val first = store.first
-    val areas = listOf(Triple("Body", store.area("Body"), Clay), Triple("Spirit", store.area("Spirit"), Sage), Triple("Mind", store.area("Mind"), Ochre))
+    val areas = listOf(Triple("Body", store.area("Body"), Clay), Triple("Spirit", store.area("Spirit"), Violet), Triple("Mind", store.area("Mind"), Ochre))
     Tab("rings", "Rings", open) {
         Label("One ring for each week since ${short(first)}.", 18, Soft)
         val weeks = (ChronoUnit.DAYS.between(first, today).coerceAtLeast(0) / 7).toInt()
         YearTree(store, first, weeks, areas.map { it.second to it.third })
+        var picked by rememberSaveable { mutableStateOf(-1) }
+        Label("Tap a week to see its days.", 16, Soft, italic = true)
         // ponytail: the last year is plenty to scroll through
         for (w in weeks downTo maxOf(0, weeks - 52)) {
             val start = first.plusDays(7L * w)
             val counts = areas.map { areaDays(start, it.second, store::done) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { picked = if (picked == w) -1 else w }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val sweep = remember(w) { Animatable(0f) }
                 LaunchedEffect(w) { sweep.animateTo(1f, tween(700, delayMillis = minOf(weeks - w, 8) * 90)) }
                 Canvas(Modifier.size(64.dp)) {
@@ -75,8 +80,33 @@ fun RingsScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
                     Label(areas.indices.joinToString(" · ") { "${areas[it].first} ${counts[it]}" }, 17, Soft)
                 }
             }
+            if (picked == w) WeekDays(store, start, today)
             HorizontalDivider(color = Hair)
         }
+    }
+}
+
+/** What was done on each day of a week. Only to look at. */
+@Composable
+private fun WeekDays(store: Store, start: LocalDate, today: LocalDate) {
+    val sessions = store.sessions
+    val sits = store.entries("sits")
+    val learned = store.entries("learned")
+    val books = store.books
+    (0L..6L).map { start.plusDays(it) }.filter { it <= today && it >= store.first }.forEach { d ->
+        val done = store.done(d).sorted().joinToString { store.name(it) }
+        val extra = buildList {
+            if (isAway(store.away, d)) add("Paused")
+            if (sessions.any { it.date() == d }) add("Training session")
+            sits.filter { it.date() == d }.forEach { add("Sat ${it.getInt("min")} min") }
+            val read = books.sumOf { b -> b.time.filter { it.first == d }.sumOf { it.second } }
+            if (read >= 60) add("Read ${span(read)}")
+            learned.filter { it.date() == d }.forEach { add("Learned: ${it.getString("text")}") }
+        }
+        Label(d.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)), 19, bold = true)
+        Label(done.ifEmpty { "Nothing ticked" }, 18, if (done.isEmpty()) Soft else Ink)
+        extra.forEach { Label(it, 17, Soft) }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -136,7 +166,8 @@ private fun report(store: Store, today: LocalDate, weeks: Int?, parts: Set<Strin
     }
     if ("Books" in parts) {
         out.append("\nBOOKS AND COURSES\n")
-        store.books.forEach { out.append("${it.title}: ${it.unit} ${it.page} of ${it.total}${if (it.finished.isNotEmpty()) ", finished ${it.finished}" else ""}\n") }
+        store.books.forEach { out.append("${it.title}: ${it.unit} ${it.page} of ${it.total}, ${span(it.time.sumOf { t -> t.second })} on the timer${if (it.finished.isNotEmpty()) ", finished ${it.finished}" else ""}\n") }
+        store.entries("learned").filter { it.date() >= from }.forEach { out.append("Learned ${it.getString("d")}: ${it.getString("text")}\n") }
     }
     if ("Notes and debriefs" in parts) {
         out.append("\nNOTES AND DEBRIEFS\n")

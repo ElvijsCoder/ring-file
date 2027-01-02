@@ -63,7 +63,7 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(10000, easing = LinearEasing), RepeatMode.Restart), label = "ripple",
     )
     val first = store.first
-    val areas = listOf(store.area("Body") to Clay, store.area("Spirit") to Sage, store.area("Mind") to Ochre)
+    val areas = listOf(store.area("Body") to Clay, store.area("Spirit") to Violet, store.area("Mind") to Ochre)
 
     // today's three arcs fill slowly, starting from what you last saw
     val filled = areas.mapIndexed { n, (ids, _) ->

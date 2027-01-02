@@ -86,7 +86,7 @@ fun LockScreen(onOpen: () -> Unit) {
     BackHandler { (c as? Activity)?.moveTaskToBack(true) }
     Column(
         // swallows taps, so nothing underneath can be pressed
-        Modifier.fillMaxSize().background(Paper)
+        Modifier.fillMaxSize().paper()
             .clickable(remember { MutableInteractionSource() }, null) {}.padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

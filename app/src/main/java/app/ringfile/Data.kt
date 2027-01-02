@@ -186,6 +186,7 @@ class Store(context: Context) {
         "intention", "debriefs", "sits", "obstacles" -> spirit
         "steps", "water", "sleep" -> health
         "mine" -> own
+        "learned" -> shelf
         else -> body
     }
 

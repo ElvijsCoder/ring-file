@@ -148,7 +148,7 @@ fun SessionScreen(
     // a new scroll position for each set, so every one opens at the top
     val scroll = key(phase, i) { rememberScrollState() }
     Column(
-        Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
+        Modifier.fillMaxSize().paper().safeDrawingPadding()
             .verticalScroll(scroll).padding(horizontal = 28.dp),
     ) {
         Stamp(if (leaving) "‹ TAP AGAIN TO LEAVE" else "‹ BACK", Rust, Modifier.clickable { leave() }.padding(vertical = 12.dp))

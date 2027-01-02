@@ -12,7 +12,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = build
-        versionName = "1.3.$build"
+        versionName = "1.4.$build"
     }
     signingConfigs {
         create("release") {

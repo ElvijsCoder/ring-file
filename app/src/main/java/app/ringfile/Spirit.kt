@@ -33,7 +33,7 @@ fun SpiritScreen(store: Store, today: LocalDate, open: (String) -> Unit, onBack:
             22, bold = true,
         )
         Spacer(Modifier.height(12.dp))
-        Pill("Sit", Green) { open("sit") }
+        Pill("Sit", Violet) { open("sit") }
         Spacer(Modifier.height(8.dp))
         val intention = store.entries("intention").lastOrNull()
         Entry("Intention", if (intention != null) intention.text("want") else "Morning or weekly · 3 min", Modifier.rise(1)) { open("intention") }
@@ -63,7 +63,7 @@ fun IntentionScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
             Field("Picture it done. How does it feel?", picture, lines = 2) { picture = it }
             Field("What in you might stop it?", obstacle, lines = 2) { obstacle = it }
             Field("If that happens, I will", then, lines = 2) { then = it }
-            Pill("Set it", Green) {
+            Pill("Set it", Violet) {
                 if (want.isNotBlank()) {
                     val new = entry(today).put("want", want.trim()).put("picture", picture.trim())
                         .put("obstacle", obstacle.trim()).put("then", then.trim())
@@ -106,23 +106,23 @@ fun DebriefScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
 
     Page("Debrief", "SPIRIT", onBack) {
         Label("How was today?", 21)
-        Chips(listOf("Rough", "Flat", "Okay", "Good", "Great"), mood) { mood = it }
+        Chips(listOf("Rough", "Flat", "Okay", "Good", "Great"), mood, Violet) { mood = it }
         Spacer(Modifier.height(10.dp))
         Field("One good thing", good, lines = 2) { good = it }
         Field("One hard thing", hard, lines = 2) { hard = it }
         if (obstacle.isNotEmpty()) {
             Label("Did “$obstacle” show up?", 19)
-            Chips(listOf("No", "Yes, I managed", "Yes, it won"), showed) { showed = it }
+            Chips(listOf("No", "Yes, I managed", "Yes, it won"), showed, Violet) { showed = it }
             Spacer(Modifier.height(10.dp))
         }
         Field("One thing for tomorrow", tomorrow, lines = 2) { tomorrow = it }
-        Pill("Close the day", Green) {
+        Pill("Close the day", Violet) {
             val new = entry(today).put("mood", mood).put("good", good.trim()).put("hard", hard.trim())
                 .put("showed", showed).put("tomorrow", tomorrow.trim())
             store.setEntries("debriefs", store.entries("debriefs").filter { it.date() != today } + new)
             closed = true
         }
-        if (closed) Label("Saved. Rest well.", 22, Green)
+        if (closed) Label("Saved. Rest well.", 22, Violet)
     }
 }
 
@@ -146,7 +146,7 @@ fun LookBackScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
         thisWeek.lastOrNull()?.let { Label(it.getString("text"), 20) }
         var obstacle by rememberSaveable { mutableStateOf("") }
         Field("One honest line", obstacle, lines = 2) { obstacle = it }
-        Pill("Note it", Green) {
+        Pill("Note it", Violet) {
             if (obstacle.isNotBlank()) {
                 // one a week; a second one replaces it
                 store.setEntries("obstacles", all - thisWeek.toSet() + entry(today).put("text", obstacle.trim()))
@@ -158,11 +158,11 @@ fun LookBackScreen(store: Store, today: LocalDate, onBack: () -> Unit) {
             more = it
             kept = false
         }
-        Pill("Keep it", Green) {
+        Pill("Keep it", Violet) {
             store.more = more.trim()
             kept = true
         }
-        if (kept) Label("Kept.", 20, Green)
+        if (kept) Label("Kept.", 20, Violet)
     }
 }
 
@@ -177,7 +177,7 @@ fun SettleScreen(onBack: () -> Unit) {
     val senses = listOf(5 to "things you can see", 4 to "things you can feel", 3 to "things you can hear", 2 to "things you can smell", 1 to "thing you can taste")
 
     Page("Settle", "SPIRIT", onBack) {
-        Chips(listOf("Breathe", "Ground", "Unload"), tab) { tab = it }
+        Chips(listOf("Breathe", "Ground", "Unload"), tab, Violet) { tab = it }
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             when (tab) {
@@ -188,10 +188,10 @@ fun SettleScreen(onBack: () -> Unit) {
                     Label("Follow the rings for a minute.", 18, Soft)
                 }
                 "Ground" -> if (sense < senses.size) {
-                    Label("${senses[sense].first}", 80, Green, bold = true)
+                    Label("${senses[sense].first}", 80, Violet, bold = true)
                     Label(senses[sense].second, 26)
                     Spacer(Modifier.height(24.dp))
-                    Pill("Next", Green) { sense++ }
+                    Pill("Next", Violet) { sense++ }
                 } else {
                     Label("You're here.", 30)
                     Spacer(Modifier.height(24.dp))
@@ -202,7 +202,7 @@ fun SettleScreen(onBack: () -> Unit) {
                         text = it
                         gone = false
                     }
-                    Pill("Let it go", Green) {
+                    Pill("Let it go", Violet) {
                         text = ""
                         gone = true
                     }

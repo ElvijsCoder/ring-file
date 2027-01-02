@@ -64,7 +64,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun Page(title: String, back: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
+        Modifier.fillMaxSize().paper().safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
     ) {
         Stamp("‹ $back", Rust, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))

@@ -52,7 +52,7 @@ fun drawWidgets(c: Context) {
 private const val White = 0xFFF2F2EE.toInt()
 private const val Grey = 0xFF8A8A86.toInt()
 private const val Dim = 0xFF2A2A2A.toInt()
-private val Colours = mapOf("Body" to 0xFFD0835F.toInt(), "Spirit" to 0xFF8DB59F.toInt(), "Mind" to 0xFFC6AB5C.toInt())
+private val Colours = mapOf("Body" to 0xFFD0835F.toInt(), "Spirit" to 0xFFB7A3CB.toInt(), "Mind" to 0xFFC6AB5C.toInt())
 
 // 5 by 7 dot digits
 private val Digits = listOf(

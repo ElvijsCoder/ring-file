@@ -59,6 +59,11 @@ class RulesTest {
         }
     }
 
+    @Test fun readingTime() {
+        assertEquals("25 min", span(1500))
+        assertEquals("2 h 40 min", span(9600))
+    }
+
     @Test fun weighInAndTapeDays() {
         val monday = LocalDate.of(2027, 1, 4)
         assertTrue(weightDue(null, monday))

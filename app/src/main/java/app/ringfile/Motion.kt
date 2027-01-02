@@ -51,13 +51,13 @@ fun Opening(onDone: () -> Unit) {
         onDone()
     }
     Box(
-        Modifier.fillMaxSize().background(Paper).clickable(onClick = onDone).semantics { contentDescription = "Ring File" },
+        Modifier.fillMaxSize().paper().clickable(onClick = onDone).semantics { contentDescription = "Ring File" },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = leave.value }) {
             listOf(12f, 22f, 31f).forEachIndexed { i, radius ->
                 val spin = 360f * turn.value * if (i == 1) -1f else 1f
-                listOf(Clay, Sage, Ochre).forEachIndexed { third, color ->
+                listOf(Clay, Violet, Ochre).forEachIndexed { third, color ->
                     ring((radius * 2.6f).dp.toPx(), (radius).toInt(), -90f + third * 120f + 14f + spin, 92f, color, 13.dp.toPx())
                 }
             }
