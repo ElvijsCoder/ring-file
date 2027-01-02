@@ -37,6 +37,15 @@ class RulesTest {
         assertEquals(1, areaDays(start, setOf("water", "ex")) { log[it] ?: emptySet() })
     }
 
+    @Test fun guidedSitFitsItsLength() {
+        listOf(2, 5, 10).forEach { minutes ->
+            val times = guide(minutes).map { it.first }
+            assertEquals(0, times.first())
+            assertEquals(minutes * 60 - 20, times.last())
+            assertTrue(times.zipWithNext().all { (a, b) -> b - a >= 10 })
+        }
+    }
+
     @Test fun weighInAndTapeDays() {
         val monday = LocalDate.of(2027, 1, 4)
         assertTrue(weightDue(null, monday))

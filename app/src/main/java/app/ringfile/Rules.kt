@@ -117,6 +117,39 @@ fun shortTitle(title: String): String {
     return if (main.length <= 32) main else main.take(30).trim() + "…"
 }
 
+// Guided sit
+
+/** What the guide says, and at which second. Longer sits get more, with more quiet between. */
+fun guide(minutes: Int): List<Pair<Int, String>> {
+    val total = minutes * 60
+    val opening = listOf(
+        0 to "Sit comfortably. Let your shoulders drop, and close your eyes.",
+        12 to "Breathe in through your nose, and let the breath out slowly.",
+        30 to "Let breathing be easy now. Just notice it.",
+        55 to "Count each breath out, up to ten. Then start again.",
+    )
+    val middle = when {
+        minutes >= 10 -> listOf(
+            120 to "If your mind wandered, that is normal. Come back to one.",
+            180 to "Notice your forehead and jaw. Let them soften.",
+            230 to "Now your shoulders, arms and hands. Heavy and still.",
+            285 to "Your chest and belly, rising and falling.",
+            340 to "Your legs and feet, resting on the ground.",
+            400 to "Stay with the whole body, breathing.",
+            480 to "Thoughts can come and go. No need to follow them.",
+            540 to "Think of one thing you are glad of today.",
+        )
+        minutes >= 5 -> listOf(
+            100 to "If your mind wandered, that is normal. Come back to one.",
+            150 to "Soften your forehead, jaw and shoulders.",
+            200 to "Feel your body resting, and the breath moving through it.",
+            250 to "Think of one thing you are glad of today.",
+        )
+        else -> emptyList()
+    }
+    return opening + middle + (total - 20 to "Gently notice the room again. Open your eyes when you are ready.")
+}
+
 // Weigh-in and tape
 
 /** Weight: Sundays, and any day once a week has gone by. Tape: every 4 weeks. Both at the start. */

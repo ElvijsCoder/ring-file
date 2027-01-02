@@ -1,11 +1,10 @@
 package app.ringfile
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,14 +37,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** active is false while the app is in the background: the sit and its sound pause. */
 @Composable
 fun SitScreen(
     active: Boolean, startSound: String, onSound: (String) -> Unit,
+    startGuide: String, onGuide: (String) -> Unit,
     onFelt: (String, Int, String, String) -> Unit, onBack: () -> Unit, onDone: () -> Unit,
 ) {
+    var guide by rememberSaveable { mutableStateOf(startGuide) }
     var before by rememberSaveable { mutableStateOf("") }
     var after by rememberSaveable { mutableStateOf("") }
     var sound by rememberSaveable { mutableStateOf(startSound) }
@@ -70,6 +73,15 @@ fun SitScreen(
         val playing = if (running && active && sound != "Silence") Sound(sound).also { it.start() } else null
         onDispose { playing?.stop() }
     }
+    val cue = if (guide == "Guided") guide(minutes).lastOrNull { it.first <= minutes * 60 - left }?.second else null
+    val context = LocalContext.current
+    val voice = remember { Voice(context.applicationContext) }
+    DisposableEffect(Unit) { onDispose { voice.stop() } }
+    LaunchedEffect(cue, running && active, guide) {
+        if (running && active && cue != null) voice.cue(cue)
+        // the last line may finish after the bell
+        else if (!finished && guide != "Breath") voice.stop()
+    }
     val view = LocalView.current
     DisposableEffect(running) {
         view.keepScreenOn = running
@@ -82,6 +94,12 @@ fun SitScreen(
     ) {
         Stamp("‹ BACK", Green, Modifier.clickable(onClick = onBack).padding(vertical = 12.dp))
         Label("Sit", 44)
+        Label("Guide", 20)
+        Chips(listOf("Off", "Guided", "Breath"), guide) {
+            guide = it
+            onGuide(it)
+        }
+        Spacer(Modifier.height(8.dp))
         Label("Sound", 20)
         Chips(Sounds, sound) { sound = it; onSound(it) }
         if (sound == "Binaural") Label("Needs headphones.", 16, Soft, italic = true)
@@ -101,12 +119,12 @@ fun SitScreen(
             Chips(Feelings, before) { before = it }
         }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Breath(running && active)
+            Breath(running && active) { goingIn -> if (guide == "Breath") voice.breath(goingIn) }
             Label("%d:%02d".format(left / 60, left % 60), 40, bold = true)
             Label(
                 when {
                     finished -> "Done. Today is on the tree."
-                    running -> "Breathe in, and longer out."
+                    running -> cue ?: "Breathe in, and longer out."
                     else -> "Press start, then close your eyes."
                 },
                 18, Soft,
@@ -151,25 +169,25 @@ fun Chips(names: List<String>, picked: String, pick: (String) -> Unit) {
     }
 }
 
-/** Rings that grow for four seconds and shrink for six. */
+/** Rings that grow for four seconds and shrink for six. [onTurn] is told as each half starts. */
 @Composable
-fun Breath(on: Boolean) {
-    val moving by rememberInfiniteTransition(label = "breath").animateFloat(
-        initialValue = 0.6f,
-        targetValue = 0.6f,
-        animationSpec = infiniteRepeatable(
-            keyframes {
-                durationMillis = 10000
-                0.6f at 0 using FastOutSlowInEasing
-                1f at 4000 using FastOutSlowInEasing
-                0.6f at 10000
-            },
-            RepeatMode.Restart,
-        ),
-        label = "size",
-    )
+fun Breath(on: Boolean, onTurn: (Boolean) -> Unit = {}) {
+    val grow = remember { Animatable(0.6f) }
+    val turn by rememberUpdatedState(onTurn)
+    LaunchedEffect(on) {
+        grow.snapTo(0.6f)
+        // paced by delay, so it keeps time even with animations turned off
+        while (on) {
+            turn(true)
+            launch { grow.animateTo(1f, tween(4000, easing = FastOutSlowInEasing)) }
+            delay(4000)
+            turn(false)
+            launch { grow.animateTo(0.6f, tween(6000, easing = FastOutSlowInEasing)) }
+            delay(6000)
+        }
+    }
     Canvas(Modifier.size(200.dp).padding(8.dp)) {
-        val scale = if (on) moving else 0.7f
+        val scale = if (on) grow.value else 0.7f
         for (i in 1..6) {
             drawCircle(Sage.copy(alpha = 1f - i * 0.12f), size.minDimension / 2 * scale * i / 6, style = Stroke(2.dp.toPx()))
         }

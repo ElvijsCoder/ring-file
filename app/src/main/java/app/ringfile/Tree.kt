@@ -2,6 +2,7 @@ package app.ringfile
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -28,11 +29,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
+
+/** What the tree has already shown while the app is running, so a new tick fills from where it was. */
+private object Shown {
+    val parts = mutableMapOf<String, Float>()
+    val grown = mutableSetOf<LocalDate>()
+}
+
+/** True the first time the tree is shown since the app was started. */
+fun firstGrowth(today: LocalDate) = Shown.grown.add(today)
 
 /**
  * The tree, from the middle out: eight weeks as solid wood, the thirteen days before this one as lines,
@@ -43,11 +54,32 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
     val grown = remember { Animatable(if (grow) 0f else 1f) }
     LaunchedEffect(Unit) { grown.animateTo(1f, tween(1800, easing = FastOutSlowInEasing)) }
     val warmth by animateFloatAsState(if (glow) 1f else 0f, tween(1200), label = "glow")
-    val breath by rememberInfiniteTransition(label = "breath").animateFloat(
-        1f, 1.015f, infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "scale",
+    // a slow breath for the whole tree, and a ripple that travels out through the inner rings
+    val motion = rememberInfiniteTransition(label = "breath")
+    val breath by motion.animateFloat(
+        1f, 1.035f, infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "scale",
+    )
+    val ripple = motion.animateFloat(
+        0f, (2 * PI).toFloat(), infiniteRepeatable(tween(10000, easing = LinearEasing), RepeatMode.Restart), label = "ripple",
     )
     val first = store.first
     val areas = listOf(store.area("Body") to Clay, store.area("Spirit") to Sage, store.area("Mind") to Ochre)
+
+    // today's three arcs fill slowly, starting from what you last saw
+    val filled = areas.mapIndexed { n, (ids, _) ->
+        val due = ids.filter { it in store.habits(today) }
+        val done = store.done(today)
+        val target = if (due.isEmpty()) 0f else due.count { it in done }.toFloat() / due.size
+        val key = "$today:$n"
+        val part = remember(key) { Animatable(Shown.parts[key] ?: 0f) }
+        LaunchedEffect(key, target) {
+            // wait for the page (or the growing tree) to arrive, so the filling is seen
+            delay(if (grow && key !in Shown.parts) 1700L else 450L)
+            part.animateTo(target, tween(1600, easing = FastOutSlowInEasing))
+            Shown.parts[key] = target
+        }
+        part
+    }
 
     Canvas(
         Modifier.size(side).graphicsLayer {
@@ -57,48 +89,50 @@ fun Tree(store: Store, today: LocalDate, grow: Boolean, glow: Boolean, side: Dp 
             contentDescription = "Growth rings for Body, Spirit and Mind. Older weeks inside, today outside."
         }
     ) {
-        val r = size.minDimension / 2 / 1.02f
+        val r = size.minDimension / 2 / 1.04f
+        fun swell(at: Float) = r * at * (1f + 0.018f * sin(ripple.value - at * 9f))
         if (warmth > 0f) drawCircle(
             Brush.radialGradient(listOf(Ochre.copy(alpha = 0.22f * warmth), Color.Transparent), center, r),
             r, center,
         )
         val p = grown.value
+        // each ring fades in as the growth reaches it, instead of popping
+        fun seen(at: Float) = ((p - at) / 0.1f + 1f).coerceIn(0f, 1f)
         drawCircle(Soft.copy(alpha = 0.7f), r * 0.045f, center)
         // weeks
         for (k in 0..7) {
             val at = 0.12f + k * 0.052f
-            if (at > p) continue
+            val a = seen(at)
+            if (a == 0f) continue
             val end = today.minusDays(14L + 7L * (7 - k))
             val dates = (0L..6L).map { end.minusDays(it) }.filter { it >= first }
-            if (dates.isEmpty()) ring(r * at, k, 0f, 360f, Hair.copy(alpha = 0.55f), 1.dp.toPx())
+            if (dates.isEmpty()) ring(swell(at), k, 0f, 360f, Hair.copy(alpha = 0.55f * a), 1.dp.toPx())
             else areas.forEachIndexed { n, (ids, color) ->
                 val days = dates.count { d -> store.done(d).any { it in ids } }
-                ring(r * at, k, -90f + n * 120f + 3f, 114f, color.copy(alpha = 0.12f + 0.78f * days / 7f), r * 0.043f)
+                ring(swell(at), k, -90f + n * 120f + 3f, 114f, color.copy(alpha = (0.12f + 0.78f * days / 7f) * a), r * 0.043f)
             }
         }
         // days
         for (i in 0..12) {
             val at = 0.545f + i * 0.025f
-            if (at > p) continue
+            val a = seen(at)
+            if (a == 0f) continue
             val d = today.minusDays(13L - i)
-            ring(r * at, 20 + i, 0f, 360f, Hair.copy(alpha = if (d < first) 0.4f else 0.8f), 0.8.dp.toPx())
+            ring(swell(at), 20 + i, 0f, 360f, Hair.copy(alpha = (if (d < first) 0.4f else 0.8f) * a), 0.8.dp.toPx())
             if (d >= first) {
                 val done = store.done(d)
                 areas.forEachIndexed { n, (ids, color) ->
-                    if (done.any { it in ids }) ring(r * at, 20 + i, -90f + n * 120f + 3f, 114f, color, 2.4.dp.toPx())
+                    if (done.any { it in ids }) ring(swell(at), 20 + i, -90f + n * 120f + 3f, 114f, color.copy(alpha = a), 2.4.dp.toPx())
                 }
             }
         }
         // today
-        if (p > 0.9f) {
-            val done = store.done(today)
-            areas.forEachIndexed { n, (ids, color) ->
-                val due = ids.filter { it in store.habits(today) }
-                val part = if (due.isEmpty()) 0f else due.count { it in done }.toFloat() / due.size
-                val from = -90f + n * 120f + 5f
-                ring(r * 0.92f, 40, from, 110f, color.copy(alpha = 0.2f), r * 0.085f)
-                if (part > 0f) ring(r * 0.92f, 40, from, 110f * part, color, r * 0.085f)
-            }
+        val a = seen(0.92f)
+        if (a > 0f) areas.forEachIndexed { n, (_, color) ->
+            val from = -90f + n * 120f + 5f
+            val part = filled[n].value
+            ring(r * 0.92f, 40, from, 110f, color.copy(alpha = 0.2f * a), r * 0.085f)
+            if (part > 0f) ring(r * 0.92f, 40, from, 110f * part, color.copy(alpha = a), r * 0.085f)
         }
     }
 }

@@ -89,7 +89,7 @@ fun TodayScreen(store: Store, today: LocalDate, open: (String) -> Unit) {
     val ids = store.habits(day)
     val ticked = store.done(day)
     val left = ids.filter { it !in ticked }
-    val grow = remember(today) { store.firstLookToday(today) }
+    val grow = remember(today) { firstGrowth(today) }
     val haptic = LocalHapticFeedback.current
     val tick: (String) -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

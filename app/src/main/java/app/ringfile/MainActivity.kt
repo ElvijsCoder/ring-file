@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
                         "history" -> HistoryScreen(store, toBody)
                         "sit" -> SitScreen(
                             active, store.sound, onSound = { store.sound = it },
+                            startGuide = store.guide, onGuide = { store.guide = it },
                             onFelt = { sound, minutes, before, after ->
                                 val sat = entry(today).put("sound", sound).put("min", minutes).put("before", before).put("after", after)
                                 store.setEntries("sits", store.entries("sits") + sat)

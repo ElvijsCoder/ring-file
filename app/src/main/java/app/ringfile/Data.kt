@@ -67,12 +67,9 @@ class Store(context: Context) {
         if (since != null) blockStart = blockAfterPause(blockStart, since, today)
         write(days) { putString("away", list.joinToString(";") { "${it.first}/${it.second ?: ""}" }) }
     }
-    /** True the first time it is asked on a given day, for the tree's growth. */
-    fun firstLookToday(today: LocalDate): Boolean {
-        if (days.getString("grown", null) == today.toString()) return false
-        days.edit().putString("grown", today.toString()).apply()
-        return true
-    }
+    var guide: String
+        get() = read { days.getString("guide", null) ?: "Off" }
+        set(v) = write(days) { putString("guide", v) }
 
     // mind
     private val shelf = context.getSharedPreferences("books", Context.MODE_PRIVATE)
